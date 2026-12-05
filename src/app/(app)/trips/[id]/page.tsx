@@ -462,7 +462,7 @@ function EditTripDialog({ trip, open, onClose }: { trip: Trip; open: boolean; on
             onClick={() => {
               if (confirm(`Delete "${trip.name}" and everything saved in it?`)) {
                 deleteTrip(trip.id);
-                router.push("/trips");
+                router.push("/home");
               }
             }}
           >
@@ -699,7 +699,7 @@ export default function PlannerPage() {
     return (
       <div className="space-y-4">
         <h1 className="font-serif text-[40px] md:text-[54px] leading-[1.05]">Trip not found</h1>
-        <Link href="/trips" className="text-accent-ink underline">
+        <Link href="/home" className="text-accent-ink underline">
           Back to your trips
         </Link>
       </div>
@@ -765,7 +765,7 @@ export default function PlannerPage() {
         {/* Desktop: the buttons on the right line up with the trip dates beside the title */}
         <header className="flex flex-wrap items-center md:items-end gap-x-6 gap-y-3">
           <div className="flex items-start md:items-center gap-3 min-w-0">
-            <Link href="/trips" aria-label="Back to your trips" className="p-1.5 -ml-1.5 rounded-full hover:bg-surface">
+            <Link href="/home" aria-label="Back to your trips" className="p-1.5 -ml-1.5 rounded-full hover:bg-surface">
               <ArrowLeft className="size-5" />
             </Link>
             {/* Title and dates share a text baseline */}
