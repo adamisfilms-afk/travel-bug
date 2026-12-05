@@ -2,7 +2,8 @@
 
 Plan holidays in one place: search flights and stays, save them to a trip, then
 drag them onto a day-by-day itinerary with a map. See
-[`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md) for the product plan and style guide.
+[`docs/PRODUCT_PLAN.md`](docs/PRODUCT_PLAN.md) for the product plan and style guide,
+and [`docs/GROWTH_PLAN.md`](docs/GROWTH_PLAN.md) for pricing, projections and growth.
 
 ## Run it
 
