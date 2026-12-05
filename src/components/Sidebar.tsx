@@ -11,7 +11,6 @@ const TOP: { href: string; label: string; icon: ScribbleIconName }[] = [
   { href: "/flights", label: "Flights", icon: "flights" },
   { href: "/stays", label: "Stays", icon: "stays" },
   { href: "/guides", label: "City Guides", icon: "guides" },
-  { href: "/trips", label: "Your trips", icon: "trips" },
 ];
 
 /**
@@ -76,7 +75,8 @@ export function Sidebar() {
       )}
     >
       {/* Home: the logo's globe (the gradient orb belongs to the AI assistant) */}
-      <NavItem href="/home" label="Home" active={on("/home")} dark={dark} onGo={setGoing}>
+      {/* Home is also where your trips are, so it stays current inside a trip's planner */}
+      <NavItem href="/home" label="Home · your trips" active={on("/home") || on("/trips")} dark={dark} onGo={setGoing}>
         <GlobeMark className="block w-[34px] md:w-[40px] h-auto" />
       </NavItem>
       <nav className="contents md:flex md:mt-6 md:flex-col md:gap-3">

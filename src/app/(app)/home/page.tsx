@@ -286,8 +286,7 @@ function NextTrip({ trip }: { trip: Trip }) {
   );
 
   return (
-    <section className="space-y-4">
-      <SectionTitle>Your next trip</SectionTitle>
+    <section>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] items-stretch max-w-[1100px]">
         <TripCard trip={trip} className="aspect-[16/9] lg:aspect-auto lg:min-h-[300px]">
           <div className="mt-4 flex flex-wrap gap-2">
@@ -382,6 +381,8 @@ function useDailyPicks(n: number) {
 // Page
 // ---------------------------------------------------------------------------
 
+const TRIP_GRID = "grid gap-5 md:gap-6 grid-cols-[repeat(auto-fill,minmax(220px,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(240px,280px))]";
+
 export default function HomePage() {
   const router = useRouter();
   const account = useAccountInfo();
@@ -393,6 +394,7 @@ export default function HomePage() {
 
   const today = toDay(new Date());
   const upcoming = useMemo(() => trips.filter((t) => t.endDate >= today).sort((a, b) => a.startDate.localeCompare(b.startDate)), [trips, today]);
+  const past = useMemo(() => trips.filter((t) => t.endDate < today).sort((a, b) => b.startDate.localeCompare(a.startDate)), [trips, today]);
   const [next, ...later] = upcoming;
   const picks = useDailyPicks(10);
 
@@ -407,27 +409,39 @@ export default function HomePage() {
         <PromptBar trips={trips} onPlan={setPlanning} />
       </section>
 
-      {ready && next && <NextTrip trip={next} />}
-
-      {ready && (later.length > 0 || !next) && (
-        <section className="space-y-4">
-          <SectionTitle>{next ? "Also coming up" : "Your trips"}</SectionTitle>
-          <div className="-mr-5 md:-mr-12 flex gap-5 overflow-x-auto no-scrollbar pb-2 snap-x">
+      {/* Your trips (this page is also the trips page): the next one up front, then the rest */}
+      {!ready && <div className="h-[300px] rounded-2xl bg-surface animate-pulse" />}
+      {ready && (
+        <section className="space-y-5">
+          <SectionTitle>Your trips</SectionTitle>
+          {next && <NextTrip trip={next} />}
+          <div className={TRIP_GRID}>
             {later.map((t) => (
-              <div key={t.id} className="shrink-0 w-[220px] md:w-[250px] snap-start">
-                <TripCard trip={t} />
-              </div>
+              <TripCard key={t.id} trip={t} className="aspect-[4/3] sm:aspect-[5/6]" />
             ))}
             <button
               type="button"
               onClick={() => setPlanning({})}
-              className="shrink-0 w-[220px] md:w-[250px] aspect-[5/6] rounded-2xl border-2 border-dashed border-line text-ink-muted flex flex-col items-center justify-center gap-3 hover:border-ink/40 hover:text-ink transition-colors"
+              className="aspect-[4/3] sm:aspect-[5/6] rounded-2xl border-2 border-dashed border-line text-ink-muted flex flex-col items-center justify-center gap-3 hover:border-ink/40 hover:text-ink transition-colors"
             >
               <span className="grid place-items-center size-11 rounded-full bg-accent text-white">
                 <Plus weight="bold" className="size-5" />
               </span>
               <span className="text-[15px]">Plan a new trip</span>
             </button>
+          </div>
+        </section>
+      )}
+
+      {ready && past.length > 0 && (
+        <section className="space-y-4">
+          <SectionTitle>Past trips</SectionTitle>
+          <div className="-mr-5 md:-mr-12 flex gap-5 overflow-x-auto no-scrollbar pb-2 snap-x">
+            {past.map((t) => (
+              <div key={t.id} className="shrink-0 w-[200px] md:w-[220px] snap-start opacity-90">
+                <TripCard trip={t} />
+              </div>
+            ))}
           </div>
         </section>
       )}

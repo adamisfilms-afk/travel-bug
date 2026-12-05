@@ -80,7 +80,7 @@ export default function InvitePage() {
                   {p.already_in ? "Opening the trip…" : "Joining the trip…"}
                 </p>
               )}
-              <Link href="/trips" className="block text-[12px] text-ink-muted underline underline-offset-2">
+              <Link href="/home" className="block text-[12px] text-ink-muted underline underline-offset-2">
                 Go to your trips
               </Link>
             </>

@@ -132,7 +132,7 @@ function ShareTripPanel({ trip, onClose }: { trip: Trip; onClose: () => void }) 
     if (leaving) {
       forgetTrip(trip.id);
       onClose();
-      router.push("/trips");
+      router.push("/home");
     } else void loadPeople();
   };
 
