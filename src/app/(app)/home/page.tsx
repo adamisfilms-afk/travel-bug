@@ -286,8 +286,7 @@ function NextTrip({ trip }: { trip: Trip }) {
   );
 
   return (
-    <section className="space-y-4">
-      <SectionTitle>Your next trip</SectionTitle>
+    <section>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] items-stretch max-w-[1100px]">
         <TripCard trip={trip} className="aspect-[16/9] lg:aspect-auto lg:min-h-[300px]">
           <div className="mt-4 flex flex-wrap gap-2">
@@ -412,11 +411,10 @@ export default function HomePage() {
 
       {/* Your trips (this page is also the trips page): the next one up front, then the rest */}
       {!ready && <div className="h-[300px] rounded-2xl bg-surface animate-pulse" />}
-      {ready && next && <NextTrip trip={next} />}
-
       {ready && (
-        <section className="space-y-4">
-          <SectionTitle>{next ? "Also coming up" : "Your trips"}</SectionTitle>
+        <section className="space-y-5">
+          <SectionTitle>Your trips</SectionTitle>
+          {next && <NextTrip trip={next} />}
           <div className={TRIP_GRID}>
             {later.map((t) => (
               <TripCard key={t.id} trip={t} className="aspect-[4/3] sm:aspect-[5/6]" />
