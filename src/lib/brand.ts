@@ -1,4 +1,4 @@
-/** Product name (placeholder) — change it here and it updates everywhere. */
+/** Product name — change it here and it updates everywhere. */
 export const BRAND = "wheretonext";
 
 /** Words the landing headline cycles through: "Every trip, perfectly ___." */
