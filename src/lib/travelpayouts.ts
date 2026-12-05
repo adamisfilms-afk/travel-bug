@@ -33,7 +33,7 @@ export function travelpayoutsEnabled() {
   return Boolean(travelpayoutsToken());
 }
 
-export const TRAVELPAYOUTS_NOTICE = "Prices are the lowest fares found on Aviasales in the last few days, so check the final price when you book.";
+export const TRAVELPAYOUTS_NOTICE = "Fares from Aviasales' recent searches: some flights may be missing, and prices can change, so check the final price when you book.";
 
 export interface TpParams {
   from: string;
@@ -49,7 +49,7 @@ export interface TpParams {
 // ---------------------------------------------------------------------------
 
 type Entry = { at: number; data: Promise<Json> };
-const g = globalThis as unknown as { __tpCache?: Map<string, Entry>; __tpAirlines?: Promise<Map<string, string>>; __tpZones?: Promise<Map<string, string>> };
+const g = globalThis as unknown as { __tpCache?: Map<string, Entry>; __tpAirlines?: Promise<Map<string, string>>; __tpAirports?: Promise<Json[]> };
 const cache = (g.__tpCache ??= new Map());
 
 async function getJson(url: string, maxAge: number): Promise<Json> {
@@ -85,16 +85,26 @@ function airlines(): Promise<Map<string, string>> {
   return g.__tpAirlines;
 }
 
-/** Airport time zones by IATA code ("LHR" → "Europe/London"), for local arrival times. */
-function zones(): Promise<Map<string, string>> {
-  g.__tpZones ??= fetch(`${DATA}/airports.json`)
+/** Travelpayouts' airport list (code, city_code, time_zone…), loaded once. */
+function airportList(): Promise<Json[]> {
+  g.__tpAirports ??= fetch(`${DATA}/airports.json`)
     .then((r) => (r.ok ? r.json() : []))
-    .then((list: Json[]) => new Map(list.filter((a) => a?.code && a?.time_zone).map((a) => [String(a.code), String(a.time_zone)])))
+    .then((list) => (Array.isArray(list) ? list : []))
     .catch(() => {
-      g.__tpZones = undefined;
-      return new Map();
+      g.__tpAirports = undefined; // try again next time
+      return [];
     });
-  return g.__tpZones;
+  return g.__tpAirports;
+}
+
+/** Airport time zones by IATA code ("LHR" → "Europe/London"), for local arrival times. */
+async function zones(): Promise<Map<string, string>> {
+  return new Map((await airportList()).filter((a) => a?.code && a?.time_zone).map((a) => [String(a.code), String(a.time_zone)]));
+}
+
+/** Each airport's city code ("LHR" → "LON"). */
+async function cityCodes(): Promise<Map<string, string>> {
+  return new Map((await airportList()).filter((a) => a?.code && a?.city_code).map((a) => [String(a.code), String(a.city_code)]));
 }
 
 // ---------------------------------------------------------------------------
@@ -166,40 +176,61 @@ function leg(from: string, to: string, departIso: string, mins: number, stops: n
 }
 
 /** The cheapest recent fares for the route and exact dates, cheapest first. */
-export async function travelpayoutsSearch(p: TpParams, maxAge = 10 * 60_000): Promise<FlightOffer[]> {
+/** One prices_for_dates request (cheapest first, up to 1000 fares). */
+function pricesFor(p: TpParams, origin: string, destination: string, direct: boolean, maxAge: number): Promise<Json[]> {
   const qs = new URLSearchParams({
-    origin: p.from,
-    destination: p.to,
+    origin,
+    destination,
     departure_at: p.depart,
     one_way: p.returnDate ? "false" : "true",
-    direct: "false",
+    direct: String(direct),
     sorting: "price",
     unique: "false",
     currency: p.currency.toLowerCase(),
-    limit: "30",
+    limit: "1000",
     page: "1",
-    market: process.env.TRAVELPAYOUTS_MARKET || "",
   });
   if (p.returnDate) qs.set("return_at", p.returnDate);
-  if (!qs.get("market")) qs.delete("market");
+  if (process.env.TRAVELPAYOUTS_MARKET) qs.set("market", process.env.TRAVELPAYOUTS_MARKET);
+  return getJson(`${API}?${qs}`, maxAge).then(
+    (d) => (Array.isArray(d?.data) ? d.data.map((r: Json) => ({ ...r, _currency: d.currency })) : []),
+    (e) => {
+      console.error("[travelpayouts]", origin, destination, direct ? "direct" : "any", e);
+      return [];
+    },
+  );
+}
 
-  const [data, names, zone] = await Promise.all([getJson(`${API}?${qs}`, maxAge), airlines(), zones()]);
-  const list: Json[] = Array.isArray(data?.data) ? data.data : [];
-  const currency = String(data?.currency ?? p.currency).toUpperCase();
+/**
+ * The cheapest recent fares for the route and exact dates, cheapest first.
+ *
+ * Aviasales stores fares under city codes as well as airports (London is LON), and keeps direct
+ * fares separately, so this asks four ways (airport and city codes, any and direct only) and
+ * merges the answers, keeping only fares from this airport to that one.
+ */
+export async function travelpayoutsSearch(p: TpParams, maxAge = 10 * 60_000): Promise<FlightOffer[]> {
+  const [names, zone, cities] = await Promise.all([airlines(), zones(), cityCodes()]);
+  const fromCity = cities.get(p.from) ?? p.from;
+  const toCity = cities.get(p.to) ?? p.to;
+  const routes = [[p.from, p.to] as const, ...(fromCity !== p.from || toCity !== p.to ? [[fromCity, toCity] as const] : [])];
+  const batches = await Promise.all(routes.flatMap(([o, d]) => [pricesFor(p, o, d, false, maxAge), pricesFor(p, o, d, true, maxAge)]));
   const adults = Math.max(1, p.adults);
 
-  const offers: FlightOffer[] = [];
-  list.forEach((r, i) => {
+  const best = new Map<string, FlightOffer>();
+  for (const r of batches.flat()) {
     const price = Number(r?.price ?? r?.value);
-    if (!Number.isFinite(price) || price <= 0 || !r?.departure_at) return;
+    if (!Number.isFinite(price) || price <= 0 || !r?.departure_at) continue;
     // Exact dates only (the API can return nearby days when a date has no fares)
-    if (String(r.departure_at).slice(0, 10) !== p.depart) return;
-    if (p.returnDate && String(r.return_at ?? "").slice(0, 10) !== p.returnDate) return;
+    if (String(r.departure_at).slice(0, 10) !== p.depart) continue;
+    if (p.returnDate && String(r.return_at ?? "").slice(0, 10) !== p.returnDate) continue;
+
+    const from = String(r.origin_airport ?? r.origin ?? p.from).toUpperCase();
+    const to = String(r.destination_airport ?? r.destination ?? p.to).toUpperCase();
+    // City searches include the city's other airports, which have their own searches
+    if (from !== p.from || to !== p.to) continue;
 
     const code = String(r.airline ?? "").toUpperCase();
     const carrier = names.get(code) ?? code;
-    const from = String(r.origin_airport ?? r.origin ?? p.from).toUpperCase();
-    const to = String(r.destination_airport ?? r.destination ?? p.to).toUpperCase();
     const outMins = Number(r.duration_to ?? (p.returnDate ? 0 : r.duration)) || 0;
     const backMins = Number(r.duration_back) || 0;
     const flightNo = r.flight_number != null ? String(r.flight_number) : "";
@@ -209,18 +240,20 @@ export async function travelpayoutsSearch(p: TpParams, maxAge = 10 * 60_000): Pr
     if (p.returnDate && r.return_at) legs.push(leg(to, from, String(r.return_at), backMins, Number(r.return_transfers) || 0, code, carrier, "", zone));
 
     const total = Math.round(price * adults);
+    const id = `tp-${from}${to}-${code}${flightNo}-${String(r.departure_at).slice(0, 16)}-${String(r.return_at ?? "").slice(0, 16)}`;
+    if ((best.get(id)?.price ?? Infinity) <= total) continue; // the same flights from another request
     const url = aviasalesLink(r.link, p);
-    offers.push({
-      id: `tp-${code}${flightNo}-${String(r.departure_at).slice(0, 16)}-${String(r.return_at ?? "").slice(0, 16)}-${i}`,
+    best.set(id, {
+      id,
       legs,
       price: total,
-      currency,
+      currency: String(r._currency ?? p.currency).toUpperCase(),
       cabin: "economy",
       passengers: adults,
       bookingUrl: url,
       bookingOptions: [{ name: "Aviasales", price: total, url }],
       provider: "Aviasales",
     });
-  });
-  return offers.sort((a, b) => a.price - b.price);
+  }
+  return [...best.values()].sort((a, b) => a.price - b.price);
 }
