@@ -363,7 +363,8 @@ body {
  * field and doesn't zoom back out, which pushed the bottom tab bar off screen on Flights/Stays.
  */
 @media (max-width: 767px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  /* (large serif title inputs, like the City Guide's city name, keep their own size) */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.font-serif),
   select,
   textarea {
     font-size: 16px;

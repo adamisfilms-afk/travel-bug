@@ -13,6 +13,8 @@ export async function GET() {
   if (supabaseEnabled && !(await currentUser())) return NextResponse.json({ error: "Log in first." }, { status: 401 });
   return NextResponse.json({
     supabase: { url: Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL), publishableKey: Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY), secretKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY) },
+    travelpayouts: { token: Boolean(process.env.TRAVELPAYOUTS_TOKEN), marker: Boolean(process.env.TRAVELPAYOUTS_MARKER) },
+    liteApi: { key: Boolean(process.env.LITEAPI_KEY), bookingUrlTemplate: Boolean(process.env.LITEAPI_BOOKING_URL_TEMPLATE) },
     searchApi: Boolean(process.env.SEARCHAPI_API_KEY),
     googleMaps: Boolean(process.env.GOOGLE_MAPS_API_KEY),
     mapbox: { tokenBuiltIn: Boolean(process.env.NEXT_PUBLIC_MAPBOX_TOKEN), style: process.env.NEXT_PUBLIC_MAPBOX_STYLE ?? "mapbox/light-v11 (default)" },

@@ -1,12 +1,14 @@
 import "server-only";
 import { PRICE_CHECK_MAX_AGE, searchApiEnabled, withMaxAge } from "@/lib/searchapi";
-import { sameHotel, skyscannerHotels } from "@/lib/searchapi-hotels";
+import { sameHotel, skyscannerHotels, type HotelSearchParams } from "@/lib/searchapi-hotels";
+import { liteApiEnabled, liteHotels } from "@/lib/liteapi";
 import type { Hotel } from "@/lib/types";
 
 /**
  * Live hotel prices and booking links for the trip assistant's stay recommendations.
  *
- * One Skyscanner search for the city on the trip's dates (1 SearchApi credit) prices most
+ * With LITEAPI_KEY, prices come from LiteAPI (live rates, priced in our UI); otherwise from Skyscanner
+ * via SearchApi. One search for the city on the trip's dates (1 SearchApi credit) prices most
  * hotels; recommended hotels it didn't include get their own search by name, up to
  * ASSISTANT_HOTEL_PRICE_LOOKUPS credits per answer in total (default 3; 0 turns prices off).
  * Responses are reused for PRICE_CHECK_TTL_MINUTES (default 6 hours), so asking again is free.
@@ -53,8 +55,8 @@ export function hotelSearchLink(name: string, city: string) {
 function skipReason(ctx: PriceContext): string | null {
   const today = new Date().toISOString().slice(0, 10);
   if (!BUDGET) return "ASSISTANT_HOTEL_PRICE_LOOKUPS is 0";
-  if (!searchApiEnabled()) return "SEARCHAPI_API_KEY isn't set";
   if (process.env.HOTEL_PROVIDER === "mock") return "HOTEL_PROVIDER=mock";
+  if (!liteApiEnabled() && !searchApiEnabled()) return "neither LITEAPI_KEY nor SEARCHAPI_API_KEY is set";
   if (!(ctx.checkOut > ctx.checkIn)) return `trip dates ${ctx.checkIn}–${ctx.checkOut} aren't a valid stay`;
   if (ctx.checkIn < today) return `trip dates ${ctx.checkIn}–${ctx.checkOut} are in the past`;
   return null;
@@ -78,7 +80,9 @@ export async function priceStays(names: string[], ctx: PriceContext, targeted = 
   const notes: string[] = [];
   const work = withMaxAge(PRICE_CHECK_MAX_AGE, async () => {
     const params = { checkIn: ctx.checkIn, checkOut: ctx.checkOut, adults: ctx.adults, currency: ctx.currency };
-    const cityHotels = await skyscannerHotels({ q: ctx.city, ...params });
+    // LiteAPI when it's set up (live rates, no credits), else Skyscanner via SearchApi
+    const search = (p: HotelSearchParams) => (liteApiEnabled() ? liteHotels(p, PRICE_CHECK_MAX_AGE) : skyscannerHotels(p));
+    const cityHotels = await search({ q: ctx.city, ...params });
     notes.push(`"${ctx.city}" ${ctx.checkIn}–${ctx.checkOut}: ${cityHotels.length} hotels`);
     for (const n of names) {
       const h = cityHotels.find((x) => sameHotel(x.name, n));
@@ -89,13 +93,19 @@ export async function priceStays(names: string[], ctx: PriceContext, targeted = 
       missing.map(async (n) => {
         let found: Hotel[] = [];
         try {
-          found = await skyscannerHotels({ q: `${n}, ${ctx.city}`, ...params });
+          found = await search({ q: `${n}, ${ctx.city}`, ...params });
         } catch (e) {
           notes.push(`"${n}" search failed: ${e instanceof Error ? e.message : String(e)}`);
         }
         const h = found.find((x) => sameHotel(x.name, n));
         if (h) out.set(n, toPrice(h, ctx));
-        else if (found.length) notes.push(`"${n}": no name match (got ${found.slice(0, 2).map((x) => x.name).join(", ")})`);
+        else if (found.length)
+          notes.push(
+            `"${n}": no name match (got ${found
+              .slice(0, 2)
+              .map((x) => x.name)
+              .join(", ")})`,
+          );
       }),
     );
   });

@@ -41,8 +41,10 @@ export default function LandingPage() {
       {/* Hero: a little shorter than the screen, so the next section peeks above the fold */}
       <section className="relative min-h-[calc(100svh-120px)] overflow-hidden isolate text-guide-ink">
         <HeroBackground />
+        {/* The photo fades into the cream of the next section */}
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-[22svh] bg-gradient-to-b from-transparent via-canvas/60 to-canvas pointer-events-none" />
         <MarketingNav />
-        <div className="relative z-10 min-h-[calc(100svh-120px)] flex flex-col items-center justify-center pt-[clamp(5.5rem,11svh,7rem)] pb-[clamp(0.75rem,3svh,2rem)] text-center">
+        <div className="relative z-10 min-h-[calc(100svh-120px)] flex flex-col items-center pt-[clamp(6rem,15svh,9rem)] text-center">
           <div className="px-5 flex flex-col items-center">
             <h1 className="font-extrabold tracking-tight leading-[1.04] text-[clamp(2rem,min(4.4vw,7.5svh),5rem)] drop-shadow-[0_2px_12px_rgba(0,0,0,0.25)]">
               <span className="sr-only">Every trip, perfectly {HERO_WORDS.join(", ")}.</span>
@@ -60,9 +62,11 @@ export default function LandingPage() {
               Join for free
             </Link>
           </div>
-          {/* Curated places drifting across */}
-          <div className="mt-[clamp(1rem,4svh,3rem)] w-full">
-            <HeroCarousel />
+          {/* Curated places drifting across, halfway between the button and the next section */}
+          <div className="flex-1 w-full flex items-center py-[clamp(1rem,3svh,2rem)]">
+            <div className="w-full">
+              <HeroCarousel />
+            </div>
           </div>
         </div>
       </section>

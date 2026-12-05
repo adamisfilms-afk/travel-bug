@@ -237,82 +237,6 @@ function PromptBar({ trips, onPlan }: { trips: Trip[]; onPlan: (defaults: Partia
 }
 
 // ---------------------------------------------------------------------------
-// Your next trip: progress and the one next step
-// ---------------------------------------------------------------------------
-
-function NextTrip({ trip }: { trip: Trip }) {
-  const flights = useStore((s) => s.flights);
-  const stays = useStore((s) => s.stays);
-  const itinerary = useStore((s) => s.itinerary);
-  const activities = useStore((s) => s.activities);
-  const today = toDay(new Date());
-
-  const tripItems = itinerary.filter((i) => i.tripId === trip.id);
-  const savedFlight = flights.some((f) => f.tripId === trip.id);
-  const savedStay = stays.some((s) => s.tripId === trip.id);
-  // Only ticked once they're actually on the itinerary
-  const flightPlaced = tripItems.some((i) => i.kind === "flight");
-  const stayPlaced = tripItems.some((i) => i.kind === "stay");
-  const saves = activities.filter((a) => a.tripId === trip.id).length;
-  const days = eachDay(trip.startDate, trip.endDate);
-  const planned = new Set(tripItems.map((i) => i.day));
-  const firstEmpty = days.find((d) => !planned.has(d) && d >= today);
-  const openDays = days.filter((d) => !planned.has(d) && d >= today).length;
-  const inDays = daysBetween(today, trip.startDate);
-  const when = trip.startDate <= today ? "Happening now" : inDays === 1 ? "Tomorrow" : `In ${inDays} days`;
-  const place = tripLocations(trip)[0];
-  const guide = matchCityGuides(place)[0];
-  const dayLabel = (d: string) => new Date(`${d}T12:00`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" });
-
-  const next: { label: string; href: string; why: string } = !savedFlight
-    ? { label: "Find flights", href: `/flights?trip=${trip.id}`, why: "You haven't saved a flight yet." }
-    : !flightPlaced
-      ? { label: "Add your flight", href: `/trips/${trip.id}`, why: "Your flight is saved — drag it onto its day in the planner." }
-      : !savedStay
-        ? { label: `Find a stay in ${place}`, href: `/stays?trip=${trip.id}&q=${encodeURIComponent(place)}`, why: "You've got flights — now somewhere to stay." }
-        : !stayPlaced
-          ? { label: "Add your stay", href: `/trips/${trip.id}`, why: "Your stay is saved — drag it onto your check-in day." }
-          : saves === 0
-            ? { label: guide ? `Browse the ${guide.city} guide` : "Browse the city guides", href: guide ? `/guides?city=${guide.slug}` : "/guides", why: "Save some places to eat and things to do." }
-            : firstEmpty
-              ? { label: `Plan ${dayLabel(firstEmpty)}`, href: `/trips/${trip.id}`, why: `${openDays} day${openDays === 1 ? "" : "s"} still open on the itinerary.` }
-              : { label: "Open the trip planner", href: `/trips/${trip.id}`, why: "Everything's planned. Check prices before you book." };
-
-  const Step = ({ done, children }: { done: boolean; children: React.ReactNode }) => (
-    <span className={clsx("inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[12px]", done ? "bg-guide-active text-guide-bg" : "bg-white/15 text-guide-ink")}>
-      {done ? <Check weight="bold" className="size-3" /> : <span className="size-1.5 rounded-full bg-guide-ink/60" />}
-      {children}
-    </span>
-  );
-
-  return (
-    <section>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px] items-stretch max-w-[1100px]">
-        <TripCard trip={trip} className="aspect-[16/9] lg:aspect-auto lg:min-h-[300px]">
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Step done={flightPlaced}>Flights</Step>
-            <Step done={stayPlaced}>Stay</Step>
-            <span className="inline-flex items-center h-7 px-3 rounded-full text-[12px] bg-white/15 text-guide-ink">
-              {saves} {saves === 1 ? "save" : "saves"}
-            </span>
-          </div>
-        </TripCard>
-        <div className="rounded-2xl bg-surface p-6 flex flex-col justify-between gap-6">
-          <div>
-            <p className="text-[13px] text-ink-muted">{when}</p>
-            <p className="font-serif text-[26px] leading-tight mt-1">Next step</p>
-            <p className="text-[14px] text-ink-muted mt-2">{next.why}            </p>
-          </div>
-          <Link href={next.href} className="inline-flex items-center justify-between gap-3 h-11 px-5 rounded-full bg-accent text-white text-[15px] hover:bg-accent-hover">
-            {next.label} <ArrowRight weight="bold" className="size-4" />
-          </Link>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // From the guides
 // ---------------------------------------------------------------------------
 
@@ -395,7 +319,6 @@ export default function HomePage() {
   const today = toDay(new Date());
   const upcoming = useMemo(() => trips.filter((t) => t.endDate >= today).sort((a, b) => a.startDate.localeCompare(b.startDate)), [trips, today]);
   const past = useMemo(() => trips.filter((t) => t.endDate < today).sort((a, b) => b.startDate.localeCompare(a.startDate)), [trips, today]);
-  const [next, ...later] = upcoming;
   const picks = useDailyPicks(10);
 
   return (
@@ -414,9 +337,8 @@ export default function HomePage() {
       {ready && (
         <section className="space-y-5">
           <SectionTitle>Your trips</SectionTitle>
-          {next && <NextTrip trip={next} />}
           <div className={TRIP_GRID}>
-            {later.map((t) => (
+            {upcoming.map((t) => (
               <TripCard key={t.id} trip={t} className="aspect-[4/3] sm:aspect-[5/6]" />
             ))}
             <button

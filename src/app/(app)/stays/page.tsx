@@ -525,7 +525,7 @@ function StaysInner() {
               <span className="hidden md:inline text-[13px] text-ink-muted">
                 {filtered.length}
                 {session.total && session.total > (hotels?.length ?? 0) ? ` of ${session.total.toLocaleString()}` : ""} stays · {nights} night
-                {nights > 1 ? "s" : ""} · {source === "skyscanner" || hotels[0]?.id.startsWith("ss-hotel-") ? "Skyscanner" : "demo data"}
+                {nights > 1 ? "s" : ""} · {source === "liteapi" || hotels[0]?.id.startsWith("lite-") ? "live rates" : source === "skyscanner" || hotels[0]?.id.startsWith("ss-hotel-") ? "Skyscanner" : "demo data"}
               </span>
             )}
             <FilterChip align="right" icon={<ArrowsDownUp className="size-3.5" />} label={`Sort: ${STAY_SORTS.find((x) => x.value === sort)?.short}`}>
