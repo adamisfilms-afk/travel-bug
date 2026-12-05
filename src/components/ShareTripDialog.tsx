@@ -36,7 +36,7 @@ export function ShareTripButton({ trip }: { trip: Trip }) {
         type="button"
         onClick={() => setOpen(true)}
         title="Invite people to plan this trip with you"
-        className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-surface hover:bg-white text-ink text-[14px]"
+        className="inline-flex items-center gap-1.5 h-8 px-3 md:px-3.5 rounded-full bg-surface hover:bg-white text-ink text-[13px] md:text-[14px] whitespace-nowrap"
       >
         <PaperPlaneTilt className="size-3.5" /> Invite
       </button>

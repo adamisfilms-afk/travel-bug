@@ -73,7 +73,10 @@ function RowShell({
   scheduled,
   details,
   onHover,
+  onOpen,
 }: {
+  /** Clicking the row (anywhere but its controls) opens the place view. */
+  onOpen?: () => void;
   kind: ItemKind;
   refId: string;
   /** Pointer entered (key) / left (null): highlights the item on the map. */
@@ -95,15 +98,17 @@ function RowShell({
       aria-expanded={details ? open : undefined}
       onMouseEnter={() => onHover?.(`${kind}:${refId}`)}
       onMouseLeave={() => onHover?.(null)}
-      title={details ? "Click for details · drag onto a day" : undefined}
+      title={details ? "Click for details · drag onto a day" : onOpen ? "Click to open · drag onto a day" : undefined}
       onClick={(e) => {
-        if (!details) return;
-        // Clicks on the row's own controls (Book, location, time…) don't toggle it
+        if (!details && !onOpen) return;
+        // Clicks on the row's own controls (Book, location, time…) don't open it
         if ((e.target as HTMLElement).closest("button, a, input, select, label, [role=dialog]")) return;
+        if (onOpen) return onOpen();
         setOpen((o) => !o);
       }}
       className={clsx(
-        "group relative rounded-[10px] bg-surface dashed-accent pl-7 pr-3 py-2.5 cursor-grab active:cursor-grabbing touch-manipulation select-none transition-shadow hover:shadow-sm",
+        "group relative rounded-[10px] bg-surface dashed-accent pl-7 pr-3 py-2.5 active:cursor-grabbing touch-manipulation select-none transition-shadow hover:shadow-sm",
+        onOpen ? "cursor-pointer" : "cursor-grab",
         isDragging && "opacity-50",
       )}
     >
@@ -246,14 +251,15 @@ function StayRowBody({ s }: { s: SavedStay }) {
 function ActivityRowBody({
   a,
   near,
-  onOpen,
   tagline,
+  price,
 }: {
   a: SavedActivity;
   near: { lat: number; lng: number } | null;
-  onOpen?: () => void;
   /** The curated place's tagline (e.g. "Grand café"), shown instead of the generic category. */
   tagline?: string;
+  /** Price level 1–4 ($–$$$$), when known. */
+  price?: number | null;
 }) {
   const Icon = CATEGORY_ICON[a.category] ?? CATEGORY_ICON.other;
   const setActivityLocation = useStore((s) => s.setActivityLocation);
@@ -261,16 +267,10 @@ function ActivityRowBody({
     <div className={clsx(ROW_TEXT, "flex items-center gap-2.5")}>
       <Icon className="size-4 text-ink/50" />
       <span className="flex-1 min-w-0 truncate">
-        {onOpen ? (
-          // Only places with a curated guide entry open the place view
-          <button type="button" onClick={onOpen} className="font-medium hover:underline underline-offset-2 cursor-pointer">
-            {a.name}
-          </button>
-        ) : (
-          <span className="font-medium">{a.name}</span>
-        )}
+        <span className="font-medium group-hover:underline underline-offset-2">{a.name}</span>
         {a.place && a.place !== a.name && <span className="text-ink-muted text-[13px]"> · {a.place}</span>}
       </span>
+      {price ? <span className="text-[13px] tabular-nums whitespace-nowrap">{"$".repeat(price)}</span> : null}
       <span className="text-ink-muted text-[13px] whitespace-nowrap">{tagline || (CATEGORY_LABEL[a.category] ?? "Other")}</span>
       <LocationPicker activity={a} near={near} onPick={(loc) => setActivityLocation(a.id, loc)} />
     </div>
@@ -483,10 +483,23 @@ function EditTripDialog({ trip, open, onClose }: { trip: Trip; open: boolean; on
 // ---------------------------------------------------------------------------
 
 /** Checks live prices when the planner opens; `refresh()` forces a new check. */
+/** After you press Refresh prices, the button rests for a day (prices are also checked each time the planner opens). */
+const REFRESH_REST_MS = 24 * 3_600_000;
+const refreshKey = (tripId: string) => `travel-bug:prices-refreshed:${tripId}`;
+
 function usePriceRefresh(tripId: string | undefined) {
   const [status, setStatus] = useState<"idle" | "checking" | "done" | "error">("idle");
   const ready = useStore((s) => s.ready);
   const done = useRef<string | null>(null);
+  // When the last manual refresh happened (this browser), to rest the button for 24 hours
+  const [lastManual, setLastManual] = useState(0);
+  useEffect(() => {
+    try {
+      setLastManual(tripId ? Number(localStorage.getItem(refreshKey(tripId))) || 0 : 0);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [tripId]);
 
   const run = useCallback(
     (force: boolean) => {
@@ -505,6 +518,15 @@ function usePriceRefresh(tripId: string | undefined) {
         .then((d) => {
           applyPrices(d.flights, d.stays, d.checkedAt);
           setStatus("done");
+          if (force) {
+            const now = Date.now();
+            setLastManual(now);
+            try {
+              localStorage.setItem(refreshKey(tripId), String(now));
+            } catch {
+              /* storage unavailable */
+            }
+          }
         })
         .catch(() => setStatus("error"));
     },
@@ -517,7 +539,7 @@ function usePriceRefresh(tripId: string | undefined) {
     run(false);
   }, [ready, tripId, run]);
 
-  return { status, refresh: () => run(true) };
+  return { status, refresh: () => run(true), nextRefreshAt: lastManual ? lastManual + REFRESH_REST_MS : 0 };
 }
 
 type PanelTab = "itinerary" | "map";
@@ -584,7 +606,7 @@ export default function PlannerPage() {
     }
   };
   const [active, setActive] = useState<{ kind: ItemKind; refId: string; day?: string } | null>(null);
-  const { status: priceStatus, refresh: refreshPrices } = usePriceRefresh(trip?.id);
+  const { status: priceStatus, refresh: refreshPrices, nextRefreshAt } = usePriceRefresh(trip?.id);
 
   const tripFlights = flights.filter((f) => f.tripId === id);
   const tripStays = stays.filter((s) => s.tripId === id);
@@ -608,6 +630,8 @@ export default function PlannerPage() {
     return m;
   }, [activities, id, trip?.destination]);
   const [openCurated, setOpenCurated] = useState<NonNullable<ReturnType<typeof findCuratedPlace>> | null>(null);
+  // A saved place that isn't in a City Guide: opens the same place view with Google's photos, reviews and info
+  const [openOther, setOpenOther] = useState<SavedActivity | null>(null);
   const tripExplore = tripActivities.filter((a) => a.category !== "food");
   const lookup = useMemo(() => makeLookup(flights, stays, activities), [flights, stays, activities]);
   const byDay = useMemo(() => itineraryByDay(itinerary, id), [itinerary, id]);
@@ -750,21 +774,38 @@ export default function PlannerPage() {
               <span className="text-[14px] md:text-[15px] text-ink-muted whitespace-nowrap">{rangeLabel(trip.startDate, trip.endDate)}</span>
             </div>
           </div>
-          <div className="w-full md:w-auto md:ml-auto md:-mb-[3px] flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-ink-muted">
-            {priceStatus === "checking" && <span>Checking latest prices…</span>}
-            {priceStatus === "done" && <span>Prices up to date</span>}
-            {priceStatus === "error" && <span className="text-price-up">Couldn&apos;t refresh prices</span>}
-            {priceStatus !== "checking" && tripFlights.length + tripStays.length > 0 && (
-              <button
-                type="button"
-                onClick={refreshPrices}
-                className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-surface hover:bg-white text-ink text-[14px]"
-              >
-                <ArrowClockwise className="size-3.5" /> Refresh prices
-              </button>
-            )}
+          {/* One line on phones too: Refresh prices · Invite · Edit trip */}
+          <div className="w-full md:w-auto md:ml-auto md:-mb-[3px] flex flex-nowrap items-center gap-2 md:gap-x-4 text-[13px] text-ink-muted">
+            {tripFlights.length + tripStays.length > 0 &&
+              (() => {
+                // Resting for 24 hours after a refresh (prices are still checked whenever the planner opens)
+                const resting = nextRefreshAt > Date.now();
+                const hours = Math.ceil((nextRefreshAt - Date.now()) / 3_600_000);
+                return (
+                  <button
+                    type="button"
+                    onClick={refreshPrices}
+                    disabled={priceStatus === "checking" || resting}
+                    title={
+                      priceStatus === "checking"
+                        ? "Checking latest prices…"
+                        : priceStatus === "error"
+                          ? "Couldn't refresh prices — try again"
+                          : resting
+                            ? `Prices refreshed — you can refresh again in ${hours} hour${hours === 1 ? "" : "s"}`
+                            : "Check the latest prices"
+                    }
+                    className={clsx(
+                      "inline-flex items-center gap-1.5 h-8 px-3 md:px-3.5 rounded-full bg-surface text-[13px] md:text-[14px] whitespace-nowrap enabled:hover:bg-white disabled:opacity-50 disabled:cursor-default",
+                      priceStatus === "error" ? "text-price-up" : "text-ink",
+                    )}
+                  >
+                    <ArrowClockwise className={clsx("size-3.5", priceStatus === "checking" && "animate-spin")} /> Refresh prices
+                  </button>
+                );
+              })()}
             <ShareTripButton trip={trip} />
-            <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-surface hover:bg-white text-ink text-[14px]">
+            <button type="button" onClick={() => setEditing(true)} className="inline-flex items-center gap-1.5 h-8 px-3 md:px-3.5 rounded-full bg-surface hover:bg-white text-ink text-[13px] md:text-[14px] whitespace-nowrap">
               <PencilSimple className="size-3.5" /> Edit trip
             </button>
           </div>
@@ -899,12 +940,26 @@ export default function PlannerPage() {
                       return !chosen.length || chosen.includes(sectionOf(a));
                     })
                     .map((a) => (
-                    <RowShell onHover={setHovered} key={a.id} kind="activity" refId={a.id} onRemove={() => removeActivity(a.id)} scheduled={scheduled.has(`activity:${a.id}`)}>
+                    <RowShell
+                      onHover={setHovered}
+                      key={a.id}
+                      kind="activity"
+                      refId={a.id}
+                      onRemove={() => removeActivity(a.id)}
+                      scheduled={scheduled.has(`activity:${a.id}`)}
+                      // The whole row opens the place view: the curated one, or Google's details for anything else
+                      onOpen={() => (curatedFor.get(a.id) ? setOpenCurated(curatedFor.get(a.id)!) : setOpenOther(a))}
+                    >
                       <ActivityRowBody
                         a={a}
                         near={tripCentre}
-                        onOpen={curatedFor.get(a.id) ? () => setOpenCurated(curatedFor.get(a.id)!) : undefined}
                         tagline={curatedFor.get(a.id) ? (overrides[curatedFor.get(a.id)!.place.id]?.tagline ?? curatedFor.get(a.id)!.place.tagline) : undefined}
+                        price={(() => {
+                          const hit = curatedFor.get(a.id);
+                          if (!hit) return null;
+                          const o = overrides[hit.place.id];
+                          return o && o.priceLevel !== undefined ? o.priceLevel : hit.place.priceLevel ?? null;
+                        })()}
                       />
                     </RowShell>
                   ))}
@@ -987,6 +1042,27 @@ export default function PlannerPage() {
           photoPick={openCurated.place.photo}
           EmptyIcon={openCurated.kind === "food" ? ForkKnife : MapPinIcon}
           onClose={() => setOpenCurated(null)}
+        />
+      )}
+      {openOther && (
+        <PlaceModal
+          key={openOther.id}
+          place={{
+            id: `saved:${openOther.id}`,
+            name: openOther.name,
+            tagline: CATEGORY_LABEL[openOther.category] ?? "",
+            neighbourhood: openOther.place && openOther.place !== openOther.name ? openOther.place : "",
+            mapsQuery: `${openOther.place && openOther.place !== openOther.name ? openOther.place : openOther.name} ${trip.destination}`,
+            lat: openOther.lat ?? 0,
+            lng: openOther.lng ?? 0,
+            category: openOther.category,
+          }}
+          guide={{ slug: "trip", city: trip.destination, country: "", aliases: [], intro: "", sections: [] }}
+          kind={openOther.category === "food" ? "food" : "explore"}
+          general
+          curate={false}
+          EmptyIcon={openOther.category === "food" ? ForkKnife : MapPinIcon}
+          onClose={() => setOpenOther(null)}
         />
       )}
     </DndContext>

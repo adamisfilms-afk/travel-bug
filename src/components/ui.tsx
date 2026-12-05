@@ -68,11 +68,25 @@ export function FilterChip({
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, () => setOpen(false));
+  // Phones: the chip may sit in a sideways-scrolling row (which would clip a dropdown), so the
+  // panel is fixed to the screen just below the chip instead, and closes if the page scrolls.
+  const [fixedTop, setFixedTop] = useState<number | null>(null);
+  const toggle = () => {
+    const el = ref.current;
+    setFixedTop(el && window.innerWidth < 768 ? Math.round(el.getBoundingClientRect().bottom + 8) : null);
+    setOpen((o) => !o);
+  };
+  useEffect(() => {
+    if (!open || fixedTop == null) return;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, { passive: true });
+    return () => window.removeEventListener("scroll", close);
+  }, [open, fixedTop]);
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative shrink-0">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         className={clsx(
           "h-7 px-3 rounded-full text-[13px] transition-colors inline-flex items-center gap-1.5 whitespace-nowrap",
           active ? "bg-guide-active text-ink" : "bg-surface hover:bg-surface-strong",
@@ -96,9 +110,12 @@ export function FilterChip({
       </button>
       {open && children && (
         <div
+          style={fixedTop != null ? { top: fixedTop } : undefined}
           className={clsx(
-            "absolute z-30 mt-2 min-w-64 max-w-[calc(100vw-2.5rem)] rounded-xl bg-surface-strong shadow-lg border border-line p-4 text-[14px]",
-            align === "right" ? "right-0" : "left-0",
+            "z-30 rounded-xl bg-surface-strong shadow-lg border border-line p-4 text-[14px]",
+            fixedTop != null
+              ? "fixed inset-x-5 max-h-[60svh] overflow-y-auto"
+              : clsx("absolute mt-2 min-w-64 max-w-[calc(100vw-2.5rem)]", align === "right" ? "right-0" : "left-0"),
           )}
         >
           {typeof children === "function" ? children(() => setOpen(false)) : children}

@@ -1,4 +1,8 @@
+"use client";
+
+import { List, X } from "@phosphor-icons/react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/brand/Scribbles";
 import { BRAND } from "@/lib/brand";
 
@@ -10,8 +14,17 @@ const LINKS = [
 ];
 
 export function MarketingNav() {
+  // Phones: the sections are in a menu behind the hamburger
+  const [menu, setMenu] = useState(false);
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setMenu(false);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [menu]);
   return (
-    <header className="absolute inset-x-3 sm:inset-x-6 lg:inset-x-[4%] top-3 sm:top-5 lg:top-7 z-20">
+    <header ref={ref} className="absolute inset-x-3 sm:inset-x-6 lg:inset-x-[4%] top-3 sm:top-5 lg:top-7 z-20">
       <nav className="grid grid-cols-[auto_1fr_auto] md:grid-cols-[1fr_auto_1fr] items-center gap-4 h-12 lg:h-[54px] rounded-full bg-guide-ink/95 text-guide-bg backdrop-blur-sm px-5 sm:px-7 lg:px-9 shadow-sm">
         {/* Block-level and centred, so the logo sits in the middle of the bar (not on the text baseline) */}
         <Link href="/" aria-label={BRAND} className="justify-self-start flex items-center h-full text-[25px] lg:text-[30px] leading-none">
@@ -26,20 +39,33 @@ export function MarketingNav() {
             </li>
           ))}
         </ul>
-        <Link href="/login" className="col-start-3 justify-self-end inline-flex items-center h-8 lg:h-9 px-3.5 lg:px-4 -mr-3.5 lg:-mr-4 rounded-full text-[14px] lg:text-[16px] transition-colors hover:bg-white/70">
-          Log in
-        </Link>
+        <div className="col-start-3 justify-self-end flex items-center gap-1 -mr-2 md:-mr-3.5 lg:-mr-4">
+          <Link href="/login" className="inline-flex items-center h-8 lg:h-9 px-3.5 lg:px-4 rounded-full text-[14px] lg:text-[16px] transition-colors hover:bg-white/70">
+            Log in
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMenu((m) => !m)}
+            aria-expanded={menu}
+            aria-label={menu ? "Close menu" : "Open menu"}
+            className="md:hidden grid place-items-center size-9 rounded-full hover:bg-white/70"
+          >
+            {menu ? <X className="size-5" /> : <List className="size-5" />}
+          </button>
+        </div>
       </nav>
-      {/* Small screens: sections as a row of chips under the bar */}
-      <ul className="md:hidden mt-2 flex justify-center gap-1.5 text-[13px]">
-        {LINKS.map((l) => (
-          <li key={l.href}>
-            <Link href={l.href} className="inline-block rounded-full bg-guide-ink/90 text-guide-bg px-3 py-1">
-              {l.label}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {/* Phones: the sections drop down from the hamburger */}
+      {menu && (
+        <ul className="md:hidden mt-2 rounded-2xl bg-guide-ink/95 text-guide-bg backdrop-blur-sm shadow-lg p-2 text-[16px]">
+          {LINKS.map((l) => (
+            <li key={l.href}>
+              <Link href={l.href} onClick={() => setMenu(false)} className="flex items-center h-11 px-4 rounded-xl hover:bg-white/60">
+                {l.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </header>
   );
 }

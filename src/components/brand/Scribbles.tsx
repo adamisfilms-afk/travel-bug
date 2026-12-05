@@ -10,7 +10,7 @@ type SvgProps = { className?: string; title?: string };
 const ink = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** Drawn twice — once firmly, once lightly and a touch offset — like a pen going over it again. */
-function Twice({ paths, width }: { paths: string[]; width: number }) {
+function Twice({ paths, width, offset = [0.9, 0.7] }: { paths: string[]; width: number; offset?: [number, number] }) {
   return (
     <>
       <g {...ink} strokeWidth={width}>
@@ -18,7 +18,7 @@ function Twice({ paths, width }: { paths: string[]; width: number }) {
           <path key={i} d={d} />
         ))}
       </g>
-      <g {...ink} strokeWidth={width * 0.5} opacity={0.6} transform="translate(0.9 0.7) rotate(-1.2 24 24)">
+      <g {...ink} strokeWidth={width * 0.5} opacity={0.6} transform={`translate(${offset[0]} ${offset[1]}) rotate(-1.2 24 24)`}>
         {paths.map((d, i) => (
           <path key={i} d={d} />
         ))}
@@ -51,8 +51,8 @@ const ICONS = {
     "M22.5 37.6 L34.5 37.2"
   ],
   "settings": [
-    "M35.9 21.2 L41.0 20.6 L41.0 27.5 L35.5 26.7 L34.0 30.2 L38.2 33.4 L33.4 38.1 L30.6 34.6 L26.8 36.1 L27.4 41.0 L20.6 40.9 L21.2 36.0 L17.8 34.1 L14.5 38.3 L9.9 33.3 L13.3 30.6 L12.6 26.7 L6.8 27.5 L7.6 20.7 L11.9 21.2 L13.8 17.7 L9.7 14.5 L14.3 9.4 L17.8 14.0 L21.3 12.5 L20.5 6.7 L27.4 7.1 L26.7 12.5 L30.7 13.2 L33.8 9.3 L38.0 14.7 L34.3 17.6 L35.9 21.2 L41.0 20.6",
-    "M22.8 19.7 C23.1 19.5 24.0 18.7 24.6 18.7 C25.2 18.7 26.0 19.1 26.4 19.5 C26.9 20.0 27.3 20.6 27.4 21.3 C27.5 21.9 27.3 22.7 27.1 23.4 C26.9 24.1 26.6 24.8 26.1 25.5 C25.7 26.1 25.0 26.8 24.3 27.1 C23.5 27.4 22.4 27.4 21.6 27.3 C20.7 27.2 19.9 26.8 19.2 26.3 C18.5 25.9 17.9 25.3 17.4 24.6 C17.0 24.0 16.7 23.1 16.6 22.3 C16.5 21.5 16.6 20.5 17.0 19.8 C17.5 19.2 18.5 18.7 19.2 18.3 C19.9 17.9 20.6 17.5 21.5 17.3 C22.3 17.2 23.4 17.0 24.2 17.3 C25.0 17.6 25.7 18.4 26.3 19.0 C26.9 19.7 27.5 20.9 27.8 21.3"
+    "M20.74 11.18 L21.00 6.59 L27.10 6.82 L27.42 10.89 L30.69 12.39 L33.96 9.79 L38.27 13.63 L35.63 17.05 L36.79 20.48 L41.61 21.11 L41.52 27.07 L36.76 27.26 L35.64 30.64 L38.60 34.23 L33.92 38.33 L30.54 35.48 L27.35 36.95 L26.97 41.27 L21.29 41.23 L20.68 37.17 L17.25 35.74 L13.53 38.44 L9.44 34.12 L12.36 30.72 L11.22 27.34 L6.52 27.16 L6.48 20.78 L11.06 20.68 L12.44 17.27 L9.39 13.75 L13.80 9.95 L17.34 12.25 Z",
+    "M29.4 24 A5.4 5.4 0 1 1 18.6 24 A5.4 5.4 0 1 1 29.4 24"
   ],
   "admin": [
     "M7 41 L42 40.6",
@@ -69,7 +69,7 @@ export type ScribbleIconName = keyof typeof ICONS;
 export function ScribbleIcon({ name, className }: SvgProps & { name: ScribbleIconName }) {
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden overflow="visible">
-      <Twice paths={[...ICONS[name]]} width={2.6} />
+      <Twice paths={[...ICONS[name]]} width={2.6} offset={name === "settings" ? [0.35, 0.3] : undefined} />
     </svg>
   );
 }
@@ -147,9 +147,10 @@ export function ScribbleBullet({ className }: SvgProps) {
 export function Wordmark({ className, mark = true }: { className?: string; mark?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-[0.35em] font-hand font-semibold leading-none whitespace-nowrap ${className ?? ""}`}>
-      {mark && <LogoMark className="h-[1.3em] w-auto shrink-0 -my-[0.15em]" />}
-      {/* Caveat's letters sit low in their line: lift them so they centre with the mark */}
-      <span className="-translate-y-[0.12em]">where to next</span>
+      {/* Lined up by eye with the sans-serif text beside it: the handwriting's small letters
+          sit level with theirs, and the line mark is centred on the handwriting */}
+      {mark && <LogoMark className="h-[1.3em] w-auto shrink-0 -my-[0.15em] translate-y-[0.07em] lg:translate-y-[0.03em]" />}
+      <span className="-translate-y-[0.05em] lg:-translate-y-[0.1em]">where to next</span>
     </span>
   );
 }
