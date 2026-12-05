@@ -23,8 +23,14 @@ const DATA = "https://api.travelpayouts.com/data/en";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
 
+/** The API token (TRAVELPAYOUTS_TOKEN; the other names people tend to use work too). */
+export function travelpayoutsToken(): string {
+  const e = process.env;
+  return (e.TRAVELPAYOUTS_TOKEN || e.TRAVELPAYOUTS_API_TOKEN || e.TRAVELPAYOUTS_API_KEY || e.TRAVELPAYOUTS_KEY || "").trim();
+}
+
 export function travelpayoutsEnabled() {
-  return Boolean(process.env.TRAVELPAYOUTS_TOKEN);
+  return Boolean(travelpayoutsToken());
 }
 
 export const TRAVELPAYOUTS_NOTICE = "Prices are the lowest fares found on Aviasales in the last few days, so check the final price when you book.";
@@ -50,7 +56,7 @@ async function getJson(url: string, maxAge: number): Promise<Json> {
   const hit = cache.get(url);
   if (hit && Date.now() - hit.at < maxAge) return hit.data;
   const data = (async () => {
-    const res = await fetch(url, { headers: { "X-Access-Token": process.env.TRAVELPAYOUTS_TOKEN ?? "", Accept: "application/json" }, cache: "no-store" });
+    const res = await fetch(url, { headers: { "X-Access-Token": travelpayoutsToken(), Accept: "application/json" }, cache: "no-store" });
     const text = await res.text();
     let body: Json;
     try {
@@ -131,7 +137,7 @@ function place(code: string): Place {
 
 /** Aviasales link for a fare, with our marker for commission. */
 export function aviasalesLink(path: string | undefined, p: TpParams): string {
-  const marker = process.env.TRAVELPAYOUTS_MARKER;
+  const marker = (process.env.TRAVELPAYOUTS_MARKER || process.env.TRAVELPAYOUTS_PARTNER_ID || "").trim();
   let url: URL;
   if (path) {
     url = new URL(path, "https://www.aviasales.com");

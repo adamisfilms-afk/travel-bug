@@ -31,11 +31,11 @@ export type FlightSource = "travelpayouts" | "skyscanner_searchapi" | "google_fl
 export function flightSource(): FlightSource {
   const forced = process.env.FLIGHT_PROVIDER;
   if (forced === "mock") return "mock";
-  if (forced === "travelpayouts" && travelpayoutsEnabled()) return "travelpayouts";
+  // Travelpayouts is free, so once its token is set it wins over a FLIGHT_PROVIDER left over from SearchApi
+  if (travelpayoutsEnabled()) return "travelpayouts";
   if ((forced === "google_flights" || forced === "searchapi") && searchApiEnabled()) return "google_flights";
   if (forced === "skyscanner_searchapi" && searchApiEnabled()) return "skyscanner_searchapi";
   if (forced === "skyscanner" && process.env.SKYSCANNER_API_KEY) return "skyscanner";
-  if (travelpayoutsEnabled()) return "travelpayouts";
   if (searchApiEnabled()) return "skyscanner_searchapi";
   if (process.env.SKYSCANNER_API_KEY) return "skyscanner";
   return "mock";
@@ -45,7 +45,13 @@ export async function searchFlights(p: FlightSearchParams): Promise<{ offers: Fl
   const source = flightSource();
   if (source === "travelpayouts") {
     // Travelpayouts only has economy fares: other cabins use SearchApi when there's a key
-    if (p.cabin !== "economy" && searchApiEnabled()) return { offers: await skyscannerViaSearchApi(p).catch(() => searchApiSearch(p)), source: "skyscanner_searchapi" };
+    if (p.cabin !== "economy" && searchApiEnabled()) {
+      try {
+        return { offers: await skyscannerViaSearchApi(p), source: "skyscanner_searchapi" };
+      } catch (e) {
+        console.error("[flights] SearchApi failed for a premium cabin, using Travelpayouts economy fares:", e);
+      }
+    }
     const offers = await travelpayoutsSearch(p);
     const cabinNote = p.cabin !== "economy" ? " Only economy fares are available." : "";
     return { offers, source, notice: TRAVELPAYOUTS_NOTICE + cabinNote };
