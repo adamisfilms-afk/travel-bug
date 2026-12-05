@@ -3,9 +3,9 @@
 import { Photo } from "./FeatureClips";
 
 /**
- * A strip of curated places drifting across under the landing headline, in the City Guide card style
- * (film photo, name in serif, what it is and where). Endless: the cards are drawn twice and the strip
- * slides by half its length, then repeats. Stands still with reduced motion.
+ * A strip of curated places drifting across under the landing headline: landscape film photos, with a
+ * few cards letting their name fade in and out in turn. Endless: the cards are drawn twice and the
+ * strip slides by half its length, then repeats. Stands still with reduced motion.
  */
 
 const PLACES = [
@@ -23,32 +23,48 @@ const PLACES = [
   { name: "Chae", tag: "Korean tasting", city: "Melbourne", pos: "45% 55%", tint: "#cdbfa8" },
 ];
 
-function Card({ p }: { p: (typeof PLACES)[number] }) {
+/** Cards whose name fades in and out (the rest are just photos), and when each one's caption shows. */
+const CAPTIONED: Record<number, number> = { 1: 0, 4: 3.2, 7: 6.4, 10: 9.6 };
+const CAPTION_CYCLE = 12.8; // seconds for all four to take a turn
+
+function Card({ p, i }: { p: (typeof PLACES)[number]; i: number }) {
+  const delay = CAPTIONED[i % PLACES.length];
   return (
-    // Sized by screen height too, so the hero (and the start of the next section) fits on shorter screens
-    <div className="relative shrink-0 w-[clamp(112px,17svh,200px)] aspect-[5/6] rounded-2xl overflow-hidden shadow-[0_18px_40px_-18px_rgba(0,0,0,0.6)] ring-1 ring-white/10">
+    // Landscape, and sized by screen height too, so the hero (and the start of the next section) fits on shorter screens
+    <div className="relative shrink-0 w-[clamp(150px,25svh,300px)] aspect-[4/3] rounded-2xl overflow-hidden shadow-[0_18px_40px_-18px_rgba(0,0,0,0.6)] ring-1 ring-white/10">
       <Photo pos={p.pos} tint={p.tint} className="inset-0" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-      <div className="absolute left-3.5 right-3.5 bottom-3 text-left text-guide-ink">
-        <p className="font-serif text-[clamp(14px,2.2svh,21px)] leading-[1.1]">{p.name}</p>
-        <p className="mt-1 text-[clamp(10px,1.4svh,12px)] text-guide-ink/80">
-          {p.tag} · {p.city}
-        </p>
-      </div>
+      {delay != null && (
+        // The name fades in for a moment, then out again, one card after another
+        <div
+          className="absolute inset-0 flex items-end opacity-0 animate-[caption-fade_var(--cycle)_ease-in-out_infinite] motion-reduce:animate-none motion-reduce:opacity-100"
+          style={{ animationDelay: `${delay}s`, ["--cycle" as string]: `${CAPTION_CYCLE}s` }}
+        >
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+          <div className="relative px-3.5 pb-3 text-left text-guide-ink">
+            <p className="font-serif text-[clamp(14px,2.2svh,20px)] leading-[1.1]">{p.name}</p>
+            <p className="mt-0.5 text-[clamp(10px,1.4svh,12px)] text-guide-ink/80">
+              {p.tag} · {p.city}
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 export function HeroCarousel() {
   return (
-    <div
-      aria-label="Some of the places in our City Guides"
-      className="relative w-full overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]"
-    >
-      <div className="flex w-max gap-3 sm:gap-4 lg:gap-5 py-3 animate-[hero-marquee_70s_linear_infinite] hover:[animation-play-state:paused] motion-reduce:animate-none">
-        {[...PLACES, ...PLACES].map((p, i) => (
-          <Card key={i} p={p} />
-        ))}
+    // Phones: full width. Larger screens: the same width as the topbar above it.
+    <div className="sm:px-6 lg:px-[4%]">
+      <div
+        aria-label="Some of the places in our City Guides"
+        className="relative w-full overflow-hidden sm:rounded-2xl [mask-image:linear-gradient(90deg,transparent,#000_5%,#000_95%,transparent)]"
+      >
+        <div className="flex w-max gap-4 py-3 animate-[hero-marquee_80s_linear_infinite] hover:[animation-play-state:paused] motion-reduce:animate-none">
+          {[...PLACES, ...PLACES].map((p, i) => (
+            <Card key={i} p={p} i={i} />
+          ))}
+        </div>
       </div>
     </div>
   );
