@@ -1,0 +1,14 @@
+{
+  "title": "Vienna\nCity Guide",
+  "subtitle": "best places to eat & drink",
+  "hero": { "image": "photos/hero.jpg", "focus": "50% 50%" },
+  "slides": [
+    { "name": "Café Central", "area": "Innere Stadt", "image": "photos/cafe-central.jpg", "layout": "border" },
+    { "name": "Figlmüller", "area": "Innere Stadt", "image": "photos/figlmuller.jpg", "layout": "full" },
+    { "name": "Skopik & Lohn", "area": "Leopoldstadt", "image": "photos/skopik-lohn.jpg", "layout": "border" },
+    { "name": "Palmenhaus", "area": "Burggarten", "image": "photos/palmenhaus.jpg", "layout": "full" },
+    { "name": "Mraz & Sohn", "area": "Brigittenau", "image": "photos/mraz-sohn.jpg", "layout": "border" },
+    { "name": "Das Loft", "area": "Leopoldstadt", "image": "photos/das-loft.jpg", "layout": "full" }
+  ],
+  "out": "out"
+}
