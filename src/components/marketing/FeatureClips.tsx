@@ -3,6 +3,7 @@
 import { AirplaneTilt, ArrowsDownUp, Bed, Check, ForkKnife, MapPin, Plus, Star } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { ScribbleRing } from "@/components/brand/Scribbles";
+import type { LandingPhotoId } from "@/lib/landingPhotos";
 
 /**
  * Short looping "clips" for the landing page: animated recreations of the real screens (City
@@ -111,12 +112,39 @@ function Cursor({ t, path, clicks }: { t: number; path: [number, number, number]
   );
 }
 
-/** A "film photo": a crop of the landing photo, tinted, with grain — stands in for real place photos. */
-function Photo({ pos, tint, className, style }: { pos: string; tint: string; className?: string; style?: React.CSSProperties }) {
+/** The real City Guide photos (from /api/landing/photos), fetched once per page. */
+let photosOnce: Promise<Record<string, string>> | null = null;
+function useLandingPhotos() {
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  useEffect(() => {
+    photosOnce ??= fetch("/api/landing/photos")
+      .then((r) => (r.ok ? r.json() : { photos: {} }))
+      .then((d) => (d.photos ?? {}) as Record<string, string>)
+      .catch(() => ({}));
+    let live = true;
+    photosOnce.then((p) => live && setPhotos(p));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return photos;
+}
+
+/**
+ * A place's photo in the City Guide film style: its real City Guide photo, or — while that loads,
+ * or without Google — a tinted crop of the landing photo.
+ */
+function Photo({ id, pos, tint, className, style }: { id?: LandingPhotoId; pos: string; tint: string; className?: string; style?: React.CSSProperties }) {
+  const photos = useLandingPhotos();
+  const url = id ? photos[id] : undefined;
   return (
-    <div className={`film-grain absolute overflow-hidden ${className ?? ""}`} style={style}>
-      <div className="absolute inset-0" style={{ backgroundImage: "url(/landing/hero.jpg)", backgroundSize: "340%", backgroundPosition: pos, filter: "saturate(0.85) contrast(1.05)" }} />
-      <div className="absolute inset-0 mix-blend-multiply" style={{ background: tint }} />
+    <div className={`film-grain absolute overflow-hidden bg-[#222d22] ${className ?? ""}`} style={style}>
+      <div className="absolute inset-0" style={{ backgroundImage: "url(/landing/hero.jpg)", backgroundSize: "340%", backgroundPosition: pos, filter: "saturate(0.85) contrast(1.05)", opacity: url ? 0 : 1 }} />
+      <div className="absolute inset-0 mix-blend-multiply" style={{ background: tint, opacity: url ? 0 : 1 }} />
+      {url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" className="absolute inset-0 size-full object-cover film-photo animate-[fade-in_500ms_ease-out]" />
+      )}
     </div>
   );
 }
@@ -125,27 +153,27 @@ const fade = (t: number, dur: number) => Math.min(seg(t, 0, 500), 1 - seg(t, dur
 
 // --- 1. City Guides ------------------------------------------------------------------------------
 
-type Card = { name: string; tag: string; pos: string; tint: string };
+type Card = { id: LandingPhotoId; name: string; tag: string; pos: string; tint: string };
 const ALL: Card[] = [
-  { name: "Café Central", tag: "Grand café · $$", pos: "20% 30%", tint: "#e9c98f" },
-  { name: "Figlmüller", tag: "Schnitzel institution · $$", pos: "70% 60%", tint: "#d9a77a" },
-  { name: "Belvedere", tag: "Baroque palace", pos: "50% 10%", tint: "#a9c3d6" },
-  { name: "Steirereck", tag: "Fine dining · $$$$", pos: "85% 80%", tint: "#c7cba0" },
-  { name: "Naschmarkt", tag: "Market", pos: "30% 75%", tint: "#e3b98a" },
-  { name: "Hotel Motto", tag: "Design hotel · Mariahilf", pos: "60% 35%", tint: "#cdb6a4" },
+  { id: "vie-cafe-central", name: "Café Central", tag: "Grand café · $$", pos: "20% 30%", tint: "#e9c98f" },
+  { id: "vie-figlmuller", name: "Figlmüller", tag: "Schnitzel institution · $$", pos: "70% 60%", tint: "#d9a77a" },
+  { id: "vix-belvedere", name: "Belvedere", tag: "Baroque palace", pos: "50% 10%", tint: "#a9c3d6" },
+  { id: "vie-steirereck", name: "Steirereck", tag: "Fine dining · $$$$", pos: "85% 80%", tint: "#c7cba0" },
+  { id: "vie-markterei", name: "Markterei", tag: "Market hall", pos: "30% 75%", tint: "#e3b98a" },
+  { id: "vix-hotel-motto", name: "Hotel Motto", tag: "Boutique hotel · Mariahilf", pos: "60% 35%", tint: "#cdb6a4" },
 ];
 const COFFEE: Card[] = [
-  { name: "Café Central", tag: "Grand café · $$", pos: "20% 30%", tint: "#e9c98f" },
-  { name: "Café Diglas", tag: "Coffee house · $$", pos: "75% 25%", tint: "#e2b98c" },
-  { name: "Café Sacher", tag: "Sachertorte · $$$", pos: "40% 85%", tint: "#d8a98c" },
-  { name: "Jonas Reindl", tag: "Specialty coffee · $", pos: "10% 60%", tint: "#cfc39a" },
+  { id: "vie-cafe-central", name: "Café Central", tag: "Grand café · $$", pos: "20% 30%", tint: "#e9c98f" },
+  { id: "vie-cafe-diglas", name: "Café Diglas", tag: "Coffee house · $$", pos: "75% 25%", tint: "#e2b98c" },
+  { id: "vie-cafe-sacher", name: "Café Sacher", tag: "Sachertorte · $$$", pos: "40% 85%", tint: "#d8a98c" },
+  { id: "vie-jonas-reindl", name: "Jonas Reindl", tag: "Specialty coffee · $", pos: "10% 60%", tint: "#cfc39a" },
 ];
 const CHIPS = ["All", "Coffee", "Dinner", "Sights", "Stays"];
 
 function GuideCard({ c, x, y, o, lift }: { c: Card; x: number; y: number; o: number; lift: number }) {
   return (
     <div className="absolute rounded-[14px] overflow-hidden" style={{ left: x, top: y, width: 258, height: 168, opacity: o, transform: `translateY(${(1 - o) * 10}px) scale(${1 + lift * 0.03})`, boxShadow: lift ? "0 0 0 2px #d1d27b" : undefined }}>
-      <Photo pos={c.pos} tint={c.tint} className="inset-0" />
+      <Photo id={c.id} pos={c.pos} tint={c.tint} className="inset-0" />
       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
       <div className="absolute left-4 bottom-3 text-[#e7e3d2]">
         <p className="font-serif text-[22px] leading-tight">{c.name}</p>
@@ -191,7 +219,7 @@ export function GuideClip() {
         {/* The place view slides in */}
         <div className="absolute inset-0 bg-black/40" style={{ opacity: modal }} />
         <div className="absolute top-5 bottom-5 w-[380px] rounded-[18px] bg-[#e7e3d2] text-[#151f15] overflow-hidden shadow-2xl" style={{ left: lerp(W + 10, 480, modal) }}>
-          <Photo pos="75% 25%" tint="#e2b98c" className="left-0 right-0 top-0 h-[180px]" />
+          <Photo id="vie-cafe-diglas" pos="75% 25%" tint="#e2b98c" className="left-0 right-0 top-0 h-[180px]" />
           <div className="absolute left-6 right-6 top-[198px] space-y-2">
             <p className="font-serif text-[30px] leading-tight">Café Diglas</p>
             <p className="text-[13px] text-[#7b7969]">Coffee house · Innere Stadt · $$</p>
@@ -257,7 +285,7 @@ export function PlannerClip() {
 
   const leftRows = [
     { name: "Belvedere", meta: "Baroque palace", y: 140, icon: Star },
-    { name: "Naschmarkt", meta: "Market", y: 194, icon: ForkKnife },
+    { name: "Markterei", meta: "Market hall", y: 194, icon: ForkKnife },
     { name: "Kunsthistorisches Museum", meta: "Museum", y: 248, icon: MapPin },
   ];
   const ghost = (row: (typeof leftRows)[number], p: number, toY: number) => (
@@ -310,7 +338,7 @@ export function PlannerClip() {
                         <b>Café Schwarzenberg:</b> a grand Ringstraße coffee house with chandeliers and cake.
                       </p>
                       <div className="relative w-[200px] h-[112px] rounded-[12px] overflow-hidden">
-                        <Photo pos="65% 30%" tint="#e2b98c" className="inset-0" />
+                        <Photo id="vie-cafe-schwarzenberg" pos="65% 30%" tint="#e2b98c" className="inset-0" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
                         <p className="absolute left-3 bottom-2 font-serif text-[17px] text-[#e7e3d2]">Café Schwarzenberg</p>
                       </div>
@@ -351,7 +379,7 @@ export function PlannerClip() {
             {drop2 && (
               <div className="flex items-center gap-2" style={{ opacity: seg(t, 4800, 5050) }}>
                 <span className="rounded-full bg-[#f1eee2] px-2 py-0.5 text-[12px] text-[#7b7969]">12:30</span>
-                <ForkKnife className="size-4 opacity-60" /> <span className="font-medium">Naschmarkt</span>
+                <ForkKnife className="size-4 opacity-60" /> <span className="font-medium">Markterei</span>
               </div>
             )}
             {!drop2 && (
@@ -510,13 +538,13 @@ export function PriceClip() {
         {stays && (
           <div className="absolute left-8 right-8 top-[134px] grid grid-cols-3 gap-4" style={{ opacity: staysIn, transform: `translateY(${(1 - staysIn) * 10}px)` }}>
             {[
-              { n: "Max Brown 7th District", p: 119, pos: "15% 40%", tint: "#cdbfa8", note: "" },
-              { n: "Hotel Motto", p: 148, pos: "60% 35%", tint: "#cdb6a4", note: "↓ £22 since you saved it" },
-              { n: "The Leo Grand", p: 176, pos: "80% 15%", tint: "#b9c4cc", note: "" },
+              { id: "vix-max-brown" as const, n: "Max Brown 7th District", p: 119, pos: "15% 40%", tint: "#cdbfa8", note: "" },
+              { id: "vix-hotel-motto" as const, n: "Hotel Motto", p: 148, pos: "60% 35%", tint: "#cdb6a4", note: "↓ £22 since you saved it" },
+              { id: "vix-25hours" as const, n: "25hours Hotel", p: 176, pos: "80% 15%", tint: "#b9c4cc", note: "" },
             ].map((h, i) => (
               <div key={h.n} className="rounded-[14px] overflow-hidden bg-[#f1eee2] text-[#151f15]" style={{ opacity: seg(t, 9100 + i * 150, 9500 + i * 150) }}>
                 <div className="relative h-[180px]">
-                  <Photo pos={h.pos} tint={h.tint} className="inset-0" />
+                  <Photo id={h.id} pos={h.pos} tint={h.tint} className="inset-0" />
                 </div>
                 <div className="p-4 space-y-1">
                   <p className="font-semibold text-[16px]">{h.n}</p>
