@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { GlobeMark, ScribbleIcon, ScribbleRing, type ScribbleIconName } from "@/components/brand/Scribbles";
 import { useAccountInfo } from "@/lib/auth";
 
@@ -15,15 +16,37 @@ const TOP: { href: string; label: string; icon: ScribbleIconName }[] = [
 
 /**
  * A sidebar link: the icon drawn in pen, with a scribbled ring round it for the page you're on
- * (lime) and a faint one on hover.
+ * (dark green; lime on the dark City Guides sidebar) and a faint one on hover.
  */
-function NavItem({ href, label, children, active }: { href: string; label: string; children: React.ReactNode; active: boolean }) {
+function NavItem({
+  href,
+  label,
+  children,
+  active,
+  dark,
+  onGo,
+}: {
+  href: string;
+  label: string;
+  children: React.ReactNode;
+  active: boolean;
+  dark: boolean;
+  onGo: (href: string) => void;
+}) {
   return (
-    <Link href={href} aria-label={label} title={label} aria-current={active ? "page" : undefined} className="group relative grid place-items-center size-11 md:size-12">
+    <Link
+      href={href}
+      aria-label={label}
+      title={label}
+      aria-current={active ? "page" : undefined}
+      onClick={() => onGo(href)}
+      className="group relative grid place-items-center size-11 md:size-12"
+    >
+      {/* No fade: the ring moves to the new page the moment you click (a fade made the old one flicker) */}
       <ScribbleRing
         className={clsx(
-          "pointer-events-none absolute -inset-1 size-[calc(100%+0.5rem)] transition-opacity duration-150",
-          active ? "opacity-100 text-guide-active" : "opacity-0 text-current group-hover:opacity-25",
+          "pointer-events-none absolute -inset-1 size-[calc(100%+0.5rem)]",
+          active ? clsx("opacity-100", dark ? "text-guide-active" : "text-ink") : "opacity-0 group-hover:opacity-25",
         )}
       />
       <span className="relative">{children}</span>
@@ -34,9 +57,13 @@ function NavItem({ href, label, children, active }: { href: string; label: strin
 export function Sidebar() {
   const path = usePathname();
   const account = useAccountInfo();
-  const on = (href: string) => path === href || path.startsWith(href + "/");
-  // City Guides has its own dark theme
-  const dark = on("/guides");
+  // The page you've just clicked shows as current straight away, before it has finished loading
+  const [going, setGoing] = useState<string | null>(null);
+  useEffect(() => setGoing(null), [path]);
+  const here = going ?? path;
+  const on = (href: string) => here === href || here.startsWith(href + "/");
+  // City Guides has its own dark theme (switches with the page itself, not on click)
+  const dark = path === "/guides" || path.startsWith("/guides/");
   const icon = "block size-[26px] md:size-[28px]";
   return (
     <aside
@@ -45,27 +72,27 @@ export function Sidebar() {
         "fixed z-40 flex items-center",
         "inset-x-0 bottom-0 h-[calc(60px+env(safe-area-inset-bottom))] pb-[env(safe-area-inset-bottom)] px-2 justify-around border-t",
         "md:inset-x-auto md:inset-y-0 md:left-0 md:h-auto md:w-[84px] md:flex-col md:justify-start md:px-0 md:pb-8 md:pt-7 md:border-t-0 md:border-r",
-        dark ? "bg-guide-bg text-guide-ink border-white/10" : "border-line bg-canvas text-ink",
+        dark ? "sidebar-dark bg-guide-bg text-guide-ink border-white/10" : "border-line bg-canvas text-ink",
       )}
     >
-      {/* Home: the logo's globe (the gradient orb now belongs to the AI assistant) */}
-      <NavItem href="/home" label="Home" active={on("/home")}>
+      {/* Home: the logo's globe (the gradient orb belongs to the AI assistant) */}
+      <NavItem href="/home" label="Home" active={on("/home")} dark={dark} onGo={setGoing}>
         <GlobeMark className="block w-[34px] md:w-[40px] h-auto" />
       </NavItem>
       <nav className="contents md:flex md:mt-6 md:flex-col md:gap-3">
         {TOP.map((i) => (
-          <NavItem key={i.href} href={i.href} label={i.label} active={on(i.href)}>
+          <NavItem key={i.href} href={i.href} label={i.label} active={on(i.href)} dark={dark} onGo={setGoing}>
             <ScribbleIcon name={i.icon} className={icon} />
           </NavItem>
         ))}
       </nav>
       <nav className="contents md:flex md:mt-auto md:flex-col md:gap-3">
         {account.isAdmin && (
-          <NavItem href="/admin" label="Admin" active={on("/admin")}>
+          <NavItem href="/admin" label="Admin" active={on("/admin")} dark={dark} onGo={setGoing}>
             <ScribbleIcon name="admin" className={icon} />
           </NavItem>
         )}
-        <NavItem href="/settings" label="Settings" active={on("/settings")}>
+        <NavItem href="/settings" label="Settings" active={on("/settings")} dark={dark} onGo={setGoing}>
           <ScribbleIcon name="settings" className={icon} />
         </NavItem>
       </nav>

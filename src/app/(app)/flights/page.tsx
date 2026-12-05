@@ -241,14 +241,15 @@ function FlightRow({
             toggleDetails();
           }
         }}
-        className="flex items-center gap-3 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent-soft rounded-md"
+        className="flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-2 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent-soft rounded-md"
       >
-        <div className="flex-1 min-w-0 space-y-1">
+        {/* Phones: the route gets the full width; price and buttons go on the line below */}
+        <div className="w-full md:w-auto md:flex-1 min-w-0 space-y-1">
           {o.legs.map((leg, i) => (
             <LegLine key={i} leg={leg} />
           ))}
         </div>
-        <div className="w-[84px] text-right self-start leading-6">
+        <div className="mr-auto md:mr-0 md:w-[84px] md:text-right self-start leading-6">
           <span className="font-semibold text-[15px] tabular-nums">{money(o.price, o.currency)}</span>
           {needsReturn && <span className="block text-[11px] leading-3 text-ink-muted">round trip from</span>}
         </div>
@@ -509,8 +510,9 @@ function FlightsInner() {
       {notice && <p className="text-[13px] text-ink-muted">{notice}</p>}
 
       {offers && (
-        <div className="flex items-start gap-3">
-        <div className="flex flex-wrap gap-3 items-center flex-1 min-w-0">
+        <div className="flex items-center md:items-start gap-2 md:gap-3 -mx-5 px-5 md:mx-0 md:px-0 overflow-x-auto md:overflow-visible no-scrollbar">
+        {/* Phones: the chips sit on one line you can swipe through, like the City Guide chips */}
+        <div className="flex md:flex-wrap gap-2 md:gap-3 items-center md:flex-1 md:min-w-0">
           <FilterChip
             label={price ? `${money(price[0], shownCurrency)} - ${money(price[1], shownCurrency)}` : "Price"}
             active={!!price}

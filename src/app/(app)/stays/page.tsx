@@ -461,8 +461,9 @@ function StaysInner() {
           </PrimaryButton>
         </form>
 
-        <div className="flex items-start gap-3">
-          <div className="flex flex-wrap gap-3 items-center flex-1 min-w-0">
+        {/* Phones: one line you can swipe through, like the City Guide chips */}
+        <div className="flex items-center md:items-start gap-2 md:gap-3 -mx-5 px-5 md:mx-0 md:px-0 overflow-x-auto md:overflow-visible no-scrollbar">
+          <div className="flex md:flex-wrap gap-2 md:gap-3 items-center md:flex-1 md:min-w-0">
             <FilterChip
               label={price ? `${money(price[0], currency)} - ${money(price[1], currency)}` : "Price per night"}
               active={!!price}
@@ -620,7 +621,7 @@ function StaysInner() {
           )}
         </div>
         <div
-          className="h-[360px] xl:h-[var(--map-h)] xl:sticky overflow-hidden rounded-[10px]"
+          className="hidden md:block h-[360px] xl:h-[var(--map-h)] xl:sticky overflow-hidden rounded-[10px]"
           style={{ top: headerH + 12, ["--map-h" as string]: `calc(100vh - ${headerH + 28}px)` }}
         >
           <Map points={points} onPointHover={setHover} onPointClick={focusHotel} highlightedId={hover ?? focused} />
