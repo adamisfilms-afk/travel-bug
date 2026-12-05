@@ -5,6 +5,10 @@
  *   node scripts/growth-model.mjs            # summary for all three scenarios
  *   node scripts/growth-model.mjs base       # month-by-month table for one scenario
  *
+ * Founder-led: you write every guide and make the social content yourself, with no salaries,
+ * curator fees or paid ads. Cash costs are only the running costs of the app. The limit is your
+ * time, so the model also reports the hours a week each scenario asks of you.
+ *
  * Every number the plan quotes comes from the assumptions below. Change them and re-run.
  * Revenue is recognised monthly (an annual plan counts 1/12 a month), in US$,
  * after payment fees and sales tax / VAT (NET).
@@ -20,40 +24,40 @@ const SCENARIOS = {
     firstMonthSignups: 300,
     growthStart: 0.1, // month-on-month growth in new signups in month 1 …
     growthEnd: 0.02, // … tapering to this by month 36
-    convertAtSignup: 0.03, // signups who pay within their first month
-    convertLaterPerMonth: 0.002, // active free users who pay in a later month
+    convertAtSignup: 0.05, // signups going somewhere WITH a guide who pay within their first month
+    convertLaterPerMonth: 0.003, // active free users (with a guide for their trip) who pay in a later month
     annualShare: 0.35, // of new payers, share choosing annual (rest buy a Trip Pass)
     annualRenewal: 0.35,
     passRepeatPerYear: 0.25, // pass buyers who buy another pass within a year
     passUpgradeToAnnual: 0.1, // pass buyers who later move to annual
     affiliatePerMau: 0.05, // US$ commission per monthly active user per month
-    cityPlan: [[0, 3], [3, 8], [12, 15], [24, 25], [36, 35]], // content pace matched to revenue
+    cityPlan: [[0, 3], [3, 6], [12, 12], [24, 20], [36, 28]], // [month, cities live]: your writing pace
   },
   base: {
     firstMonthSignups: 600,
     growthStart: 0.15,
     growthEnd: 0.04,
-    convertAtSignup: 0.05,
-    convertLaterPerMonth: 0.003,
+    convertAtSignup: 0.07,
+    convertLaterPerMonth: 0.004,
     annualShare: 0.45,
     annualRenewal: 0.45,
     passRepeatPerYear: 0.35,
     passUpgradeToAnnual: 0.15,
     affiliatePerMau: 0.1,
-    cityPlan: [[0, 3], [3, 10], [12, 25], [24, 50], [36, 80]],
+    cityPlan: [[0, 3], [3, 8], [12, 20], [24, 35], [36, 50]],
   },
   ambitious: {
     firstMonthSignups: 1000,
     growthStart: 0.2,
     growthEnd: 0.06,
-    convertAtSignup: 0.07,
-    convertLaterPerMonth: 0.004,
+    convertAtSignup: 0.09,
+    convertLaterPerMonth: 0.005,
     annualShare: 0.5,
     annualRenewal: 0.55,
     passRepeatPerYear: 0.45,
     passUpgradeToAnnual: 0.2,
     affiliatePerMau: 0.15,
-    cityPlan: [[0, 3], [3, 10], [12, 30], [24, 70], [36, 120]],
+    cityPlan: [[0, 3], [3, 10], [12, 25], [24, 45], [36, 65]],
   },
 };
 
@@ -70,12 +74,28 @@ function citiesBy(plan, m) {
   return plan[plan.length - 1][1];
 }
 
+/**
+ * Share of signups whose trip is to a city with a guide. Many arrive from a guide's own post or
+ * page (so already going there): a floor of 40%, rising as more of the world's big cities are covered.
+ */
+const coverage = (cities) => 0.4 + 0.6 * (1 - Math.exp(-cities / 25));
+
 const COST = {
-  newCity: 2500, // local curator fee, photos, editing, fact-checking
-  refreshPerCityMonth: 50, // ~$600 a year to keep each guide current
+  newCity: 0, // you write the guides yourself: time, not cash
+  refreshPerCityMonth: 0,
   perMau: 0.04, // flight/hotel search credits (with caching), maps, hosting, email
   perPayer: 0.25, // trip assistant (Claude) for paying users
-  fixed: (m) => (m <= 12 ? 400 : m <= 24 ? 900 : 1500), // tools, hosting base, legal, accounting
+  // Hosting + database plans, domain, email, search API plan, analytics free tier; plans step up with usage
+  fixed: (m) => (m <= 12 ? 150 : m <= 24 ? 300 : 500),
+};
+
+/** Your hours a week: guides (new + keeping old ones fresh), social content, product and support. */
+const HOURS = {
+  perNewCity: 25, // research (own visits, Instagram, maps), picks, photos, write-ups
+  perCityRefreshMonth: 1, // closures, new openings
+  socialPerWeek: 8, // 2–3 short videos a week + posting
+  productPerWeek: 8, // fixes, features, support emails
+  supportPerPayerWeek: 0.002, // ~1 hour a week per 500 paying users
 };
 
 function run(s) {
@@ -100,7 +120,8 @@ function run(s) {
 
     const annualActiveBefore = annualCohorts.reduce((a, c) => a + c.count, 0);
     const freeActive = Math.max(0, mau - annualActiveBefore);
-    const newPayers = n * s.convertAtSignup + (freeActive - n) * s.convertLaterPerMonth;
+    const cov = coverage(cities);
+    const newPayers = cov * (n * s.convertAtSignup + (freeActive - n) * s.convertLaterPerMonth);
 
     const upgrades = passPool * (s.passUpgradeToAnnual / 12);
     const newAnnual = newPayers * s.annualShare + upgrades;
@@ -123,7 +144,10 @@ function run(s) {
     const costs =
       added * COST.newCity + cities * COST.refreshPerCityMonth + mau * COST.perMau + payersThisMonth * COST.perPayer + COST.fixed(m);
 
-    rows.push({ m, signups: n, cumSignups, mau, annualSubs, passes: newPasses, cities, subRevenue, passRevenue, affiliate, revenue, costs, margin: revenue - costs });
+    const hours =
+      (added * HOURS.perNewCity) / 4.33 + cities * HOURS.perCityRefreshMonth / 4.33 + HOURS.socialPerWeek + HOURS.productPerWeek + payersThisMonth * HOURS.supportPerPayerWeek;
+
+    rows.push({ m, signups: n, cumSignups, mau, annualSubs, passes: newPasses, cities, cov, hours, subRevenue, passRevenue, affiliate, revenue, costs, margin: revenue - costs });
   }
   return rows;
 }
@@ -135,11 +159,11 @@ function summary() {
   for (const [name, s] of Object.entries(SCENARIOS)) {
     const r = run(s);
     console.log(`\n${name.toUpperCase()}`);
-    console.log("Month | Signups (cum) | MAU | Annual subs | Passes/mo | Cities | Revenue/mo | Costs/mo | Margin/mo | ARR run-rate");
+    console.log("Month | Signups (cum) | MAU | Annual subs | Passes/mo | Cities | Coverage | Hours/wk | Revenue/mo | Costs/mo | Profit/mo | ARR run-rate");
     for (const m of [3, 6, 12, 18, 24, 30, 36]) {
       const x = r[m - 1];
       console.log(
-        [m, fmt(x.cumSignups), fmt(x.mau), fmt(x.annualSubs), fmt(x.passes), x.cities, usd(x.revenue), usd(x.costs), usd(x.margin), usd(x.revenue * 12)].join(" | "),
+        [m, fmt(x.cumSignups), fmt(x.mau), fmt(x.annualSubs), fmt(x.passes), x.cities, Math.round(x.cov * 100) + "%", Math.round(x.hours), usd(x.revenue), usd(x.costs), usd(x.margin), usd(x.revenue * 12)].join(" | "),
       );
     }
     for (const [from, to] of [[1, 12], [13, 24], [25, 36]]) {
@@ -147,20 +171,22 @@ function summary() {
       const rev = yr.reduce((a, x) => a + x.revenue, 0);
       const cost = yr.reduce((a, x) => a + x.costs, 0);
       const mix = ["subRevenue", "passRevenue", "affiliate"].map((k) => Math.round((100 * yr.reduce((a, x) => a + x[k], 0)) / rev) + "%");
-      console.log(`Year ${(to / 12) | 0}: revenue ${usd(rev)}, costs ${usd(cost)}, margin before salaries ${usd(rev - cost)} (annual/pass/affiliate ${mix.join("/")})`);
+      console.log(`Year ${(to / 12) | 0}: revenue ${usd(rev)}, costs ${usd(cost)}, profit (your income) ${usd(rev - cost)} (annual/pass/affiliate ${mix.join("/")})`);
     }
     const breakEven = r.find((x, i) => x.margin > 0 && r.slice(i).every((y) => y.margin > 0));
-    console.log(`Monthly margin turns (and stays) positive: month ${breakEven ? breakEven.m : "after 36"}`);
+    console.log(`Monthly profit turns (and stays) positive: month ${breakEven ? breakEven.m : "after 36"}`);
+    const avgHours = r.reduce((a, x) => a + x.hours, 0) / r.length;
+    console.log(`Average hours a week asked of you: ${Math.round(avgHours)}`);
     const trough = r.reduce((acc, x) => ({ cum: acc.cum + x.margin, min: Math.min(acc.min, acc.cum + x.margin) }), { cum: 0, min: 0 });
-    console.log(`Most cash needed before salaries: ${usd(-trough.min)}`);
+    console.log(`Most cash out of pocket before it pays for itself: ${usd(-trough.min)}`);
   }
 }
 
 const which = process.argv[2];
 if (which && SCENARIOS[which]) {
-  console.log("Month | Signups | MAU | Annual subs | Passes | Cities | Subs rev | Pass rev | Affiliate | Revenue | Costs | Margin");
+  console.log("Month | Signups | MAU | Annual subs | Passes | Cities | Hours/wk | Subs rev | Pass rev | Affiliate | Revenue | Costs | Profit");
   for (const x of run(SCENARIOS[which])) {
-    console.log([x.m, fmt(x.signups), fmt(x.mau), fmt(x.annualSubs), fmt(x.passes), x.cities, usd(x.subRevenue), usd(x.passRevenue), usd(x.affiliate), usd(x.revenue), usd(x.costs), usd(x.margin)].join(" | "));
+    console.log([x.m, fmt(x.signups), fmt(x.mau), fmt(x.annualSubs), fmt(x.passes), x.cities, Math.round(x.hours), usd(x.subRevenue), usd(x.passRevenue), usd(x.affiliate), usd(x.revenue), usd(x.costs), usd(x.margin)].join(" | "));
   }
 } else {
   summary();

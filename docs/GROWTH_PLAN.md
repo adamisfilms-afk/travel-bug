@@ -3,26 +3,31 @@
 *December 2026. Figures in US$. Every projection comes from `scripts/growth-model.mjs`; change its
 assumptions and re-run (`node scripts/growth-model.mjs`, or `… base` for a month-by-month table).*
 
+**How this business runs:** founder-led and organic. You write every city guide yourself, from your
+own trips and research on Instagram, and you make the social content. No salaries, no
+curator fees, no paid ads. The only cash costs are the running costs of the app. The real budget is
+**your time**, so the plan counts hours alongside dollars.
+
 ## 1. The short answer
 
 - **Keep the trip planner free and charge for the city guides.** The planner (flights, stays,
-  itinerary, map, sharing) is how people find you and come back. The guides are what nobody else
-  offers in this form. Charge for the depth of the guides, not for access to the app.
+  itinerary, map, sharing) is how people find you and come back. The guides are your taste and
+  your work, and that's what people pay for.
 - **Sell two things: a $9.99 Trip Pass (30 days) and a $39.99/year membership.** People travel one to
-  three times a year. A monthly plan gets cancelled the week they get home. A one-off pass sold
-  at the moment of need, with an annual plan for frequent travellers, matches how people buy travel.
-- **It is feasible, but in the base case it's a lean, profitable niche business, not a rocket.**
-  The base case reaches about **$250k annual run-rate and turns profitable before salaries around
-  month 30**, needing about **$105k** of cumulative spend first. The ambitious case reaches about
-  **$1.6M run-rate in year 3**. The gap between them comes down to two numbers you'll know within
-  six months of launch: **how many signups pay (3% vs 7%)** and **how fast signups grow without paid
-  ads**.
-- **Grow through the guides themselves.** Make guide pages public and indexable, turn every shared
-  itinerary into an advert, and recruit local curators who bring their own audiences.
+  three times a year. A monthly plan gets cancelled the week they get home.
+- **With no overheads, it's profitable almost from the first month.** Running costs are about
+  $150/month at the start and grow with usage, so every sale after that is your income. The question
+  isn't "will it run out of money" but **"how much will it pay me, and how many hours does it take?"**
+- **Base case:** about **$8k of profit in year 1, $54k in year 2 and $173k in year 3** (≈$300k annual
+  run-rate by month 36), for **25–45 hours a week**. Year 1 is a side project; year 2 is a modest
+  salary; year 3 is a good one.
+- **The limits are your writing pace and support load, not cash.** In the ambitious case, by
+  year 3 support alone would take more hours than a person has. At that point you either automate
+  it or pay someone by the hour, even without hiring staff.
+- **Grow through the guides themselves:** every guide you write is also a month of social posts, a
+  set of Google-indexable pages and a newsletter issue.
 
 ## 2. Where the product starts from
-
-From the codebase today:
 
 | Strength | Gap to close before charging |
 |---|---|
@@ -31,9 +36,6 @@ From the codebase today:
 | Trip assistant (Claude) that recommends curated picks first | Guides live behind the app; nothing is visible to Google |
 | Read-only share links and email invites | Supabase row-level security is open ("no auth yet" in README); must be locked down before paid accounts |
 | Skyscanner affiliate links wired up | Every search is live with no caching: a cost problem once free users scale (see §4) |
-
-The guide format (one curator's picks, photo-led, with social posts) is the product's moat. The
-planner is the habit. The plan below protects that split.
 
 ## 3. Pricing
 
@@ -45,7 +47,7 @@ planner is the habit. The plan below protects that split.
 | Share links and invites to travel companions | ✓ | ✓ | ✓ |
 | Price tracking on saved flights & stays | ✓ (manual refresh) | ✓ auto | ✓ auto + price-drop emails |
 | City guides | **Top 5 picks per section in every city** (public, indexable) | **Every guide, in full** | **Every guide, in full** |
-| Full curator write-ups, social posts, "add to trip" from guide | Preview | ✓ | ✓ |
+| Full write-ups, social posts, "add to trip" from guide | Preview | ✓ | ✓ |
 | Trip assistant | 5 messages per trip | Unlimited | Unlimited |
 | Offline guide maps / export itinerary to PDF & calendar | — | ✓ | ✓ |
 | New cities as they launch, early access | — | — | ✓ |
@@ -58,90 +60,105 @@ Why this split:
    15 March and opens the Vienna guide is the warmest buyer you'll ever get. Show the full guide
    behind a soft wall *inside their trip*: "Unlock all 120 Vienna picks for your trip — $9.99".
 3. **Top 5 free per section** gives Google and social shares something to index and proves the
-   quality, while the full list (often 15–30 per section) is clearly worth paying for.
+   quality, while the full list is clearly worth paying for.
 
 ### Why a pass plus an annual plan, and no monthly plan
 
-- **Travel is episodic.** A monthly subscription is bought before a trip and cancelled after it,
-  which turns your churn chart into a sawtooth and trains people to cancel.
+- **Travel is episodic.** A monthly subscription is bought before a trip and cancelled after it.
 - **Comparable prices anchor at ~$40 a year:** Wanderlog Pro $39.99/yr, Lonely Planet Guides app
   $39.99/yr, Places (curated guides) $39.99, and per-city guides at $4–15 (Spotted by Locals,
-  LUXE). Pricing at $39.99 puts you in a known bracket; you don't need to explain it.
+  LUXE).
 - **The pass upsells into annual:** "You paid $9.99 for this trip. Upgrade to a year for $30 more."
   Credit the pass in full if they upgrade within 30 days.
-- Optional later: a **per-city lifetime unlock at $4.99** for people who only want one city. Test it
-  after launch; don't launch with three options.
+- Optional later: a **per-city lifetime unlock at $4.99**. Test it after launch; don't launch with
+  three options.
 
 ### Practical pricing rules
 
 - **Sell on the web first (Stripe), not in app stores.** Apple/Google take 15–30%; Stripe plus VAT/GST
-  leaves you ~85%. When you ship native apps, keep web checkout as the main path.
+  leaves you ~85%.
+- **Let a merchant of record handle tax** (Paddle or Lemon Squeezy, or Stripe Tax). Selling digital
+  products to consumers in many countries means collecting VAT/GST in each one. A merchant of record
+  does that for you for about 5% of each sale, the cheapest way to avoid paying an accountant.
 - **Localise prices, don't convert them:** A$59, £34.99, €39.99 a year; A$14.99 / £8.99 / €9.99 pass.
-- **Founding-member offer** for the first 1,000 buyers: $29/year locked for life. It rewards early
-  users, creates urgency at launch and gives you testimonials.
+- **Founding-member offer** for the first 1,000 buyers: $29/year locked for life.
 - **Gift passes** ("give a friend their next trip") work well at Christmas and for honeymoons.
-- Run a **7-day free trial on annual only**, and send a reminder email 2 days before it charges.
-  Trials help conversion, and the reminder cuts refunds and chargebacks.
+- **7-day free trial on annual only**, with a reminder email 2 days before it charges.
 
-## 4. Is it feasible to scale?
+## 4. Is it feasible?
 
-### Unit economics
+### What it costs to run
 
 | Item | Estimate | Note |
 |---|---|---|
-| Revenue per annual member | ~$34/yr net | $39.99 less fees and VAT/GST |
-| Revenue per Trip Pass | ~$8.50 net | |
-| Trip assistant cost | ~$0.25 per paying user per month | Sonnet at low effort, two calls per message, logged per call already |
-| Search, maps, hosting | ~$0.04 per active user per month | **Only with caching.** Today an "all airports" London search costs 6 credits and every planner open re-prices every saved item |
-| Skyscanner flight commission | ~$0.20–0.45 per booking | Too small to fund free flight search on its own |
-| A new city guide | ~$2,500 | Local curator fee, photo picks, editing, fact-checking; then ~$600/yr to keep fresh |
+| Fixed running costs | ~$150/mo in year 1 → ~$500/mo in year 3 | Hosting and database plans, domain, email, flight/hotel search plan, analytics (free tier). Plans step up with usage |
+| Search, maps, hosting per user | ~$0.04 per active user per month | **Only with caching.** Today an "all airports" London search costs 6 credits and every planner open re-prices every saved item |
+| Trip assistant | ~$0.25 per paying user per month | Sonnet at low effort; already logged per call on the admin page |
+| City guides | **$0 cash, ~25 hours each** | Your research, picks, photos and write-ups, plus ~1 hour a month per city to keep it current |
+| Social content | **$0 cash, ~8 hours a week** | 2–3 short videos a week, made from the guides you're already writing |
+| One-off setup | ~$300–1,000 | Company registration, domain, privacy policy and terms |
 
 What this tells you:
 
-1. **Gross margins on subscriptions are high (>85%).** The variable cost per payer is small.
-2. **Content is the real cost and the real moat.** Each city costs ~$2,500 up front and needs enough
-   paying travellers to earn that back. Big tourist cities (London, Paris, Tokyo, NYC, Rome,
-   Barcelona, Lisbon) pay back fast; small cities may never pay back.
-3. **Free flight search at scale will lose money unless you cache it.** Skyscanner pays cents per
-   booking. Cache search results for 15–30 minutes, re-price saved items at most once a day for
-   free users, and limit "all airports" fan-out for free users.
-4. **Change the affiliate mix toward stays and activities.** Hotel affiliates (Booking.com, Expedia,
-   Stay22) pay around 4% of booking value, and tours (GetYourGuide, Viator) about 8%. Both are far
-   better than flights. Your guides' "things to do" are a natural place for bookable tours.
+1. **The business can't really lose money.** Costs grow only when users grow, and paying users
+   cover them many times over. Year 3 base-case costs are ~16% of revenue.
+2. **Your time is the scarce resource.** At ~25 hours a city, a guide every two weeks plus socials and
+   product work is roughly a 25–35 hour week. Plan the content calendar around that, not around
+   revenue.
+3. **Free flight search at scale needs caching.** Skyscanner pays only ~$0.20–0.45 per booking. Cache
+   searches for 15–30 minutes, re-price saved items at most daily for free users, and limit
+   "all airports" fan-out on the free plan.
+4. **Add hotel and tour affiliate links.** Hotels (Booking.com, Expedia, Stay22) pay ~4% of the booking
+   and tours (GetYourGuide, Viator) ~8%, both far better than flights. The guides' "things to do" are a
+   natural home for bookable tours. This is extra income for no extra hours.
+
+### Writing guides from your trips and Instagram: what to watch
+
+- **Lead with cities you've been to, and say so.** A "Tried it" mark on places you've personally been
+  (versus "On my list" for researched picks) is a trust signal no AI list or directory can copy, and
+  it's exactly what people will pay for. Researched-only guides are fine, but mark them.
+- **Use Instagram for research and embeds, not for photos.** Embedding posts through Instagram's or
+  TikTok's own embed (as the place view does now) credits the creator and is permitted. Downloading
+  and reposting their photos isn't. Over time, swap in your own photos where you can.
+- **Check Google Places terms before putting Google photos and reviews behind the paywall.** The
+  terms limit caching and how the content is shown. Your own write-ups and photos are the safest
+  thing to charge for.
+- **Pick cities by demand, not just by where you've been.** Look at the destinations users create
+  trips for, and write those guides next. Never write a guide nobody has a trip to.
 
 ### What has to be true
 
 | Assumption | Threshold for "works" | How you'll know |
 |---|---|---|
-| Signups who pay | ≥ 4% within 30 days | Stripe + analytics by month 3 |
-| Annual renewal | ≥ 40% | Only measurable at month 12; watch guide usage outside trips as an early signal |
+| Paid conversion of signups whose trip has a guide | ≥ 5% within 30 days | Stripe + analytics by month 3 |
+| Annual renewal | ≥ 40% | Only measurable at month 12; watch guide use outside trips as an early signal |
 | Organic signup growth | ≥ 10% month-on-month in year 1 | Weekly signups |
-| Cost per city | ≤ $2,500 and payback < 12 months | Revenue from users whose trip is in that city |
+| Your pace | ~1 new city every 2–3 weeks, sustained | Your content calendar |
 
 ### Risks, honestly
 
-- **The free alternatives are good.** Google Maps lists, Eater, The Infatuation, TikTok, Reddit and
-  general AI chat cover the same need for free. Your answer is *a trusted curator's picks, in your
-  trip, on your map, with your dates*. The guides must be visibly better than what someone can
-  scrape together in 20 minutes.
-- **Paid travel content has a rough history.** Culture Trip and print guidebooks show it is hard
-  to make large. The difference here is that the guide lives inside the tool where the trip is
-  planned, and you can monetise the booking as well as the content.
-- **Supply-chain risk:** flight data via SearchApi and photos/reviews via Google Places. Google's
-  Places terms limit caching and display; check them before putting Places content behind a
-  paywall, and lean on your own photos and write-ups over time.
-- **Seasonality:** expect revenue peaks in January (planning season) and before summer, and slow
-  Novembers. Plan cash around it.
+- **Free alternatives are good.** Google Maps lists, Eater, The Infatuation, TikTok, Reddit and
+  general AI chat cover the same need for free. Your answer is *one person's trusted picks, in your
+  trip, on your map, with your dates*. Your personal taste and voice are the product, so put them
+  front and centre.
+- **Key-person risk.** It's all you. Guides go stale if you stop updating them, and a break of two months
+  slows growth. Batch content (a city's guide and its month of social posts in one go) to build a
+  buffer.
+- **Support load grows with paying users** (about 1 hour a week per 500). Ship a self-serve billing
+  portal and a good FAQ from day one, and add a Claude-drafted reply inbox before you reach a few
+  thousand payers.
+- **Seasonality:** revenue peaks in January (planning season) and before summer; Novembers are slow.
 
-**Verdict:** Yes, with a caveat. The economics work if conversion is ≥ 4–5% and you control content
-cost. The base case gives a profitable small company in about three years. Venture scale needs the
-ambitious numbers *plus* a second engine, such as a curator marketplace or B2B guides for hotels and
-travel agents (§7).
+**Verdict:** Yes. With no overheads, the downside is your time, not your money. In the base case it
+becomes a full-time income in year 2–3. Growing past that without staff means automating
+support and possibly opening guides to other curators (§7). Those are choices to make at that point;
+you don't need them now.
 
 ## 5. Projections
 
-Three scenarios over 36 months from launch. All are organic; none assumes paid ads.
-Revenue is recognised monthly, and annual plans count as one-twelfth each month.
+Three scenarios over 36 months from launch, all organic. Revenue is recognised monthly, and annual
+plans count as one-twelfth each month. **Profit = revenue minus running costs = your income**,
+before tax.
 
 ### Assumptions
 
@@ -149,155 +166,180 @@ Revenue is recognised monthly, and annual plans count as one-twelfth each month.
 |---|---|---|---|
 | Signups in month 1 | 300 | **600** | 1,000 |
 | Month-on-month signup growth (tapers over 3 yrs) | 10% → 2% | **15% → 4%** | 20% → 6% |
-| Signups who pay in month 1 | 3% | **5%** | 7% |
-| Active free users who pay in a later month | 0.2% | **0.3%** | 0.4% |
+| Signups with a guide for their trip who pay in month 1 | 5% | **7%** | 9% |
+| …and who pay in a later month (per month, while active) | 0.3% | **0.4%** | 0.5% |
 | Of new payers, share choosing annual | 35% | **45%** | 50% |
 | Annual renewal | 35% | **45%** | 55% |
 | Pass buyers who buy again within a year | 25% | **35%** | 45% |
 | Affiliate revenue per active user per month | $0.05 | **$0.10** | $0.15 |
-| Cities live: month 3 / 12 / 24 / 36 | 8 / 15 / 25 / 35 | **10 / 25 / 50 / 80** | 10 / 30 / 70 / 120 |
+| Cities live: month 3 / 12 / 24 / 36 (your pace) | 6 / 12 / 20 / 28 | **8 / 20 / 35 / 50** | 10 / 25 / 45 / 65 |
 
-Costs: $2,500 per new city, $50/month per city to keep it current, $0.04 per active user, $0.25 per
-paying user, and $400–1,500/month fixed (tools, hosting, legal, accounting). **Salaries are not
-included.** The margin is what's left to pay the team.
+**Coverage:** only people whose trip is to a city with a guide can buy. Many signups come from a
+guide's own post or page, so they're already going there, so the model assumes at least 40% are
+covered, rising as you cover more of the big tourist cities. In the base case that's ~53% at
+launch, 72% at month 12, 85% at month 24 and 92% at month 36. **Each new city is worth more than the
+one before only until the big destinations are covered**; after ~40 cities, more cities matter less
+than more users.
+
+**Hours:** 25 hours per new city, 1 hour a month per live city to keep it current, 8 hours a week on social
+content, 8 on product and support, plus about 1 hour a week per 500 paying users.
 
 ### Results
 
 **Base case**
 
-| Month | Cumulative signups | Monthly active users | Annual members | Passes sold / month | Cities | Revenue / month | Costs / month | Margin / month |
-|---|---|---|---|---|---|---|---|---|
-| 6 | 5,152 | 2,425 | 125 | 37 | 15 | $909 | $6,287 | –$5,378 |
-| 12 | 15,878 | 5,609 | 401 | 79 | 25 | $2,366 | $6,994 | –$4,629 |
-| 18 | 36,081 | 11,144 | 868 | 149 | 38 | $4,837 | $11,000 | –$6,163 |
-| 24 | 70,449 | 19,770 | 1,650 | 252 | 50 | $8,795 | $9,666 | –$872 |
-| 30 | 123,162 | 31,709 | 2,794 | 386 | 65 | $14,366 | $11,814 | $2,552 |
-| 36 | 195,925 | 46,284 | 4,303 | 535 | 80 | $21,359 | $13,561 | $7,798 |
+| Month | Cumulative signups | Monthly active users | Annual members | Passes sold / month | Cities | Hours / week | Revenue / month | Costs / month | **Profit / month** |
+|---|---|---|---|---|---|---|---|---|---|
+| 3 | 2,075 | 1,376 | 34 | 17 | 8 | 29 | $382 | $218 | **$164** |
+| 6 | 5,152 | 2,425 | 97 | 31 | 12 | 25 | $782 | $279 | **$503** |
+| 12 | 15,878 | 5,609 | 357 | 78 | 20 | 27 | $2,234 | $483 | **$1,751** |
+| 18 | 36,081 | 11,144 | 871 | 161 | 28 | 36 | $4,951 | $1,004 | **$3,947** |
+| 24 | 70,449 | 19,770 | 1,795 | 293 | 35 | 34 | $9,550 | $1,613 | **$7,937** |
+| 30 | 123,162 | 31,709 | 3,225 | 468 | 43 | 45 | $16,285 | $2,692 | **$13,593** |
+| 36 | 195,925 | 46,284 | 5,181 | 671 | 50 | 45 | $25,005 | $3,814 | **$21,190** |
 
 **By year, all scenarios**
 
 | | Conservative | **Base** | Ambitious |
 |---|---|---|---|
-| Year 1 revenue | $2.9k | **$13.4k** | $41k |
-| Year 2 revenue | $9.7k | **$64k** | $279k |
-| Year 3 revenue | $20k | **$182k** | $1.06M |
-| Annual run-rate at month 36 | $26k | **$256k** | $1.65M |
-| Margin before salaries turns positive for good | not within 3 yrs | **month 30** | month 15 |
-| Most cash needed before salaries | $125k+ (keeps growing) | **$105k** | $51k |
-| Revenue mix (year 3): annual / pass / affiliate | 52 / 27 / 21% | **56 / 22 / 22%** | 56 / 21 / 23% |
+| Year 1 revenue → **profit** | $2.7k → **$0.3k** | $12.0k → **$8.3k** | $36k → **$30k** |
+| Year 2 revenue → **profit** | $10.2k → **$4.5k** | $66.9k → **$53.9k** | $287k → **$251k** |
+| Year 3 revenue → **profit** | $23.2k → **$12.6k** | $207k → **$173k** | $1.19M → **$1.05M** |
+| Annual run-rate at month 36 | $30k | **$300k** | $1.89M |
+| Profitable every month from | month 7 | **month 2** | month 1 |
+| Cash out of pocket (excl. one-off setup) | ~$300 | **~$0** | $0 |
+| Your hours a week (average → month 36) | 24 → 29 | **34 → 45** | 53 → 116 ⚠ |
+| Revenue mix (year 3): annual / pass / affiliate | 53 / 29 / 18% | **57 / 24 / 19%** | 57 / 23 / 20% |
 
 ### How to read this
 
-- **In the first 12 months, revenue won't pay for content.** Plan to spend ~$60–90k (savings,
-  grants, a small angel round or a part-time job) before salaries. Most of that is city guides,
-  and you can reduce it (see the levers below).
-- **The conservative case is a stop signal, not a plan.** If at month 6 you're near 3% conversion
-  and growth is under 10%, stop adding cities and fix the product or positioning before spending more.
+- **Year 1 is a side project in every scenario.** Even the base case pays ~$700/month on average.
+  Keep your current income for at least the first 12 months.
+- **The conservative case doesn't lose money, but it doesn't pay you either:** ~$1k/month by year 3 for
+  25+ hours a week. If you're tracking near it at month 6, change the product or positioning (§6,
+  decision gates) rather than writing more guides.
+- **The ambitious case breaks the "no staff" rule.** By month 30, support and upkeep for ~20k paying
+  members exceed what one person can do. At that income ($80k+/month profit) automating support and
+  paying a freelancer by the hour is an easy choice, but it's a choice you'll face.
 - **The biggest levers, in order:** signup growth (compounding), paid conversion, then annual
-  renewal. Price is a smaller lever than all three.
-
-### Levers that change the picture
-
-- **Pay curators a revenue share instead of a flat fee.** For example, a $500 advance plus 20% of
-  pass and annual revenue attributed to their city. That cuts up-front content spend by ~75% and
-  gives curators a reason to promote their own guide. This is probably the single most important
-  structural decision in the plan.
-- **Launch cities in order of demand.** Use your own data (trip destinations users create) to pick
-  the next city. Never build a guide nobody has a trip to.
-- **Hotel and tour affiliates** could plausibly double affiliate revenue per user against the
-  flights-only baseline.
+  renewal. Price is a smaller lever than all three, and a new city matters less than you'd expect
+  once the top ~30 destinations are covered.
 
 ## 6. Growing organically
 
-The product already has three growth loops built in. The job is to make them work.
+You are the curator, so your personal brand is the marketing. The product already has three growth
+loops built in; the job is to make them work.
+
+### The content flywheel: one city, four outputs
+
+Every guide you research is also:
+
+1. **The guide** (paid in full, top 5 per section free).
+2. **10–15 short videos:** "5 dinners in Vienna under €30", "the coffee shop I'd fly back for",
+   "3 days in Vienna, planned". Every one ends with a link to the free guide preview.
+3. **Public pages that rank on Google:** `/guides/vienna/dinner`, one page per place, and a copyable
+   "3 days in Vienna" itinerary.
+4. **One newsletter issue:** one city, five places, one itinerary.
+
+Batch it: research a city, write the guide, film or cut its videos, and schedule them over the next
+2–4 weeks. That's how ~25 hours per city plus 8 hours a week of social content stays sustainable.
 
 ### Loop 1 — Guides that Google and social can see (acquisition)
 
-- **Public guide pages at `/guides/vienna/dinner` etc.**, server-rendered with the top 5 picks,
-  photos, neighbourhoods and a clear "See all 24 dinner picks + plan your trip" call to action.
-  People search "best restaurants in Vienna" and "Vienna itinerary" every day.
-- **One page per place** (`/guides/vienna/place/figlmueller`) with the curator's take. This is
-  long-tail search and it grows with every city.
-- **Itinerary templates per city:** "3 days in Vienna, planned by [curator]", one click to copy into
-  your own trip. These rank well and convert well because they're already a trip.
-- Add structured data (schema.org `Restaurant`, `TouristAttraction`, `ItemList`) and a sitemap.
+- **Public, server-rendered guide pages** with the top 5 picks, photos, neighbourhoods and a clear
+  "See all 24 dinner picks + plan your trip" call to action. People search "best restaurants in
+  Vienna" and "Vienna itinerary" every day.
+- **One page per place** with your take. This is long-tail search that grows with every city.
+- **Itinerary templates per city** ("3 days in Vienna"), one click to copy into your own trip.
+- Structured data (schema.org `Restaurant`, `TouristAttraction`, `ItemList`) and a sitemap.
 
 ### Loop 2 — Shared trips (viral)
 
-- Every trip has a share link and email invites already. Make the shared page sell:
-  a light "Planned with wheretonext — plan your own trip free" footer, and when the invitee opens a
-  curated place, show the preview with "Unlock the full guide".
+- Every trip already has share links and email invites. Make the shared page sell: a light
+  "Planned with wheretonext — plan your own trip free" footer, and curated places open the preview
+  with "Unlock the full guide".
 - **Group trips are the strongest moment.** One person plans and four people see the plan. Add
   "Join this trip" (editable access) so invitees create accounts.
-- **Referral:** give a free Trip Pass when someone you invite buys anything. Travel has a natural
-  "who are you going with?" step, so prompt for it right after trip creation.
+- **Referral:** a free Trip Pass when someone you invite buys anything. Prompt "who are you going
+  with?" right after trip creation.
 
-### Loop 3 — Curators who bring audiences (content + distribution)
+### Loop 3 — Other creators as affiliates (commission only)
 
-- Recruit **local creators with 5k–100k followers** in each launch city: food TikTokers, Instagram
-  city accounts, Substack writers. They write the guide, get a revenue share and a personal discount
-  link, and post about it. The product already embeds their TikTok/Instagram posts in place views,
-  which flatters them and gives them a reason to share.
-- Name the curator on every guide ("Vienna by Lena Huber"). People trust people more than brands,
-  and it makes guides feel like a magazine, not a directory.
-- In time this becomes a **curator marketplace**: anyone applies, you edit and approve. This is how
-  content scales beyond what you can commission yourself.
+- Offer local food and travel creators (5k–100k followers) **20–30% of every sale** made through their
+  personal link. There's no up-front cost, so this fits "no overheads": you only pay out of money that
+  has already come in.
+- Feature their posts in your place views (the embeds already exist) and tag them. It flatters them
+  and gives them a reason to share.
+- Engage in their comments and collaborate on posts. Most of this is relationship-building, not
+  spending.
 
 ### Launch sequence
 
 | When | Do this |
 |---|---|
-| **Months 0–2: private beta** | Lock down Supabase RLS and auth. Add Stripe, entitlements, paywall, analytics (PostHog or similar), search caching. Get 7 more cities to 10 total, picking the destinations of 100 beta users' real trips. Invite friends, travel groups and Reddit/Discord communities. Measure: % who make a trip, % who open a guide, % who would pay. |
-| **Month 3: public launch** | Founding-member offer ($29/yr for life, first 1,000). Product Hunt, Hacker News "Show HN", r/travel and city subreddits (helpful posts, not spam). Each curator posts on launch day. Public SEO guide pages go live. |
-| **Months 3–6: find the channel** | Publish 2–3 short videos a week from the guides (a "5 dinners in Vienna under €30" format works on TikTok, Reels and Shorts). Start a weekly email: one city, five places, one itinerary. Test the paywall copy and placement every two weeks. |
-| **Months 6–12: double down** | Put effort into whichever channel drove the most *paid* signups. Add cities by demand. Launch gift passes before Christmas. Seek partnerships: travel bloggers, honeymoon registries, university travel societies, co-working/remote-work communities. |
-| **Year 2** | Native app (keep web checkout primary). Curator marketplace. Hotel and tour affiliate integrations. Evaluate paid acquisition only once you know payback per channel. |
+| **Months 0–2: private beta** | Lock down Supabase RLS and auth. Add checkout (Stripe, or Paddle/Lemon Squeezy for tax), entitlements, the paywall, analytics (PostHog free tier) and search caching. Get to 8 cities: your 3, plus the destinations of 100 beta users' real trips that you've visited or can research well. Start posting now, so you launch with an audience. |
+| **Month 3: public launch** | Founding-member offer ($29/yr for life, first 1,000). Product Hunt, Hacker News "Show HN", r/travel and city subreddits (helpful posts, not spam). Public SEO guide pages go live. |
+| **Months 3–6: find the channel** | 2–3 videos a week from the guides; weekly newsletter. Test paywall copy and placement every two weeks. Recruit the first 10 creator affiliates. |
+| **Months 6–12: double down** | Put your hours into whichever channel brings the most *paying* signups. A new city every 2–3 weeks, chosen by demand. Gift passes before Christmas. Approach communities for free cross-promotion: travel bloggers, honeymoon registries, university travel societies, remote-work groups. |
+| **Year 2** | Native app (keep web checkout primary). Hotel and tour affiliate links. Automated support drafts before ~3,000 paying members. |
+
+### Your weekly time budget (base case, year 1)
+
+| Activity | Hours / week |
+|---|---|
+| City guides (one every ~2½ weeks, plus upkeep) | ~10–12 |
+| Social content (from the guide you just wrote) | ~8 |
+| Product fixes, features, support | ~8 |
+| **Total** | **~27** |
 
 ### Weekly metrics
 
-1. New signups, and what share came from search, shares, curators and social.
+1. New signups, and what share came from search, shared trips, your socials and affiliates.
 2. **Activation:** % of signups who create a trip *and* open a guide within 7 days (aim for 40%+).
-3. **Paid conversion** within 30 days of signup (aim for 5%), split by pass vs annual.
+3. **Paid conversion** within 30 days of signup (aim for 5%+ overall, 7%+ where there's a guide).
 4. Pass → annual upgrades.
-5. Guide revenue per city vs that city's content cost (payback).
+5. **Trips created to cities you haven't covered:** this is your guide-writing queue.
 6. Invites sent per trip, and % of invitees who sign up (aim for 25%+).
-7. Search/assistant cost per active user (keep under $0.05).
+7. Running cost per active user (keep under $0.05) and your hours that week.
 
 ### Decision gates
 
-- **Month 6:** conversion < 3% *and* growth < 10%/month → stop adding cities; run user interviews and
-  rework positioning or the paywall before spending more.
-- **Month 12:** conversion ≥ 5% and growth ≥ 12%/month → you're in or above the base case; raise a
-  small round or hire an editor to speed up cities.
+- **Month 6:** conversion < 3% *and* growth < 10%/month → stop writing new cities for a month; talk to
+  20 users, rework the paywall or positioning, then resume.
+- **Month 12:** in or above the base case → consider going part-time at your other work. Revenue
+  will be ~$2k+/month and rising.
 - **Month 15–18:** first annual renewals. Under 35% means the annual plan is behaving like a pass:
   lean into passes and per-city unlocks instead.
+- **~3,000 paying members:** automate support before it eats your writing time.
 
-## 7. Beyond the base case — second engines
+## 7. Later options (not needed now)
 
-If the core works, these are the paths to a much bigger company:
+If it outgrows one person's hours, these keep the "no overheads" spirit because they pay for
+themselves out of revenue:
 
-- **Curator marketplace** (above): the content cost becomes revenue share, and the city count can
-  grow faster than the team.
-- **B2B guides:** boutique hotels, Airbnb hosts and travel agents pay to give guests your guide for
-  their city, white-labelled or co-branded, at $20–100/month per property. This is high-margin and
-  recurring, without the seasonality.
-- **Bookings inside the itinerary:** restaurant reservations, tours and transfers booked from a
-  guide card earn a commission on each.
+- **Guest curators on revenue share:** others write cities you can't, for a share of that city's sales.
+  You edit and approve. Content grows faster than your hours.
+- **B2B guides:** boutique hotels, Airbnb hosts and travel agents pay $20–100/month per property to
+  give guests your guide for their city. Recurring and without seasonality.
+- **Bookings inside the itinerary:** restaurant reservations, tours and transfers booked from a guide
+  card earn a commission on each.
 
 ## 8. Build list to support this plan
 
 In rough order:
 
 1. Auth and row-level security locked down per user (prerequisite for taking money).
-2. Stripe Checkout + billing portal; an `entitlements` table (plan, expires_at); webhook handling.
+2. Checkout + billing portal (Stripe, or Paddle/Lemon Squeezy as merchant of record); an
+   `entitlements` table (plan, expires_at); webhook handling.
 3. Paywall in guides (top 5 free per section), the in-trip unlock prompt, assistant message limits.
 4. Product analytics with the funnel above, plus signup source / UTM capture.
 5. Search caching (15–30 min) and daily re-pricing for free users.
 6. Public, server-rendered, indexable guide and place pages; sitemap; structured data.
-7. Move guides from code files into the database with a curator editor, building on the existing
-   admin and `?curate=1` tools.
-8. Referral credits and "join this trip" editable invites.
-9. Hotel (Booking/Expedia/Stay22) and tour (GetYourGuide/Viator) affiliate links.
+7. Move guides from code files into the database with an editor, building on the existing admin and
+   `?curate=1` tools, so writing a guide doesn't need a code change. This saves you hours per city.
+8. "Tried it" / "On my list" marks on places.
+9. Referral credits, creator affiliate links, and "join this trip" editable invites.
+10. Hotel (Booking/Expedia/Stay22) and tour (GetYourGuide/Viator) affiliate links.
 
 ## Sources for benchmarks
 
