@@ -369,3 +369,9 @@ body {
     font-size: 16px;
   }
 }
+
+/* Landing page: the strip of curated places slides left by half its length (it's drawn twice), then repeats */
+@keyframes hero-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-50% - 0.5rem)); }
+}
