@@ -1,17 +1,20 @@
-/** City Guide places whose real photos the landing page clips show (Vienna). */
+/** The 15 City Guide places in the landing page's moving strip; their real cover photos are loaded by /api/landing/photos. */
 export const LANDING_PHOTO_IDS = [
   "vie-cafe-central",
-  "vie-figlmuller",
+  "ny-via-carota",
+  "mel-disciple-roasters",
   "vix-belvedere",
-  "vie-steirereck",
-  "vie-markterei",
+  "ny-pdt",
+  "mel-maison-bake",
+  "vie-figlmuller",
+  "nyx-moma",
+  "mel-slowpoke",
   "vix-hotel-motto",
-  "vie-cafe-diglas",
+  "ny-buvette",
+  "mel-chae",
   "vie-cafe-sacher",
-  "vie-jonas-reindl",
-  "vie-cafe-schwarzenberg",
-  "vix-max-brown",
-  "vix-25hours",
+  "ny-carbone",
+  "mel-waxflower",
 ] as const;
 
 export type LandingPhotoId = (typeof LANDING_PHOTO_IDS)[number];

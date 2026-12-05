@@ -363,9 +363,23 @@ body {
  * field and doesn't zoom back out, which pushed the bottom tab bar off screen on Flights/Stays.
  */
 @media (max-width: 767px) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  /* (large serif title inputs, like the City Guide's city name, keep their own size) */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.font-serif),
   select,
   textarea {
     font-size: 16px;
   }
+}
+
+/* Landing page: the strip of curated places slides left by half its length (it's drawn twice), then repeats */
+@keyframes hero-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-50% - 0.5rem)); }
+}
+
+/* Landing strip: a card's caption fades in, holds, then fades out (each card starts at a different point) */
+@keyframes caption-fade {
+  0%, 4% { opacity: 0; transform: translateY(6px); }
+  9%, 22% { opacity: 1; transform: none; }
+  27%, 100% { opacity: 0; transform: translateY(-2px); }
 }

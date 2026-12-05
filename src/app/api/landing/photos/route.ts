@@ -3,7 +3,7 @@ import { curatedCoverUrls } from "@/lib/curated/photos-server";
 import { LANDING_PHOTO_IDS } from "@/lib/landingPhotos";
 
 /**
- * Real City Guide photos for the landing page clips: { [placeId]: url }. Public. Looked up once and
+ * Real City Guide photos for the landing page strip: { [placeId]: url }. Public. Looked up once and
  * kept for 6 hours (in memory, and in Vercel's CDN via s-maxage), so visitors don't each cost Google
  * lookups.
  */

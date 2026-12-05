@@ -3,7 +3,7 @@
 import { AirplaneTilt, ArrowsDownUp, Bed, Check, ForkKnife, MapPin, Plus, Star } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { ScribbleRing } from "@/components/brand/Scribbles";
-import type { LandingPhotoId } from "@/lib/landingPhotos";
+import { AirlineLogo } from "@/components/AirlineLogo";
 
 /**
  * Short looping "clips" for the landing page: animated recreations of the real screens (City
@@ -112,39 +112,12 @@ function Cursor({ t, path, clicks }: { t: number; path: [number, number, number]
   );
 }
 
-/** The real City Guide photos (from /api/landing/photos), fetched once per page. */
-let photosOnce: Promise<Record<string, string>> | null = null;
-function useLandingPhotos() {
-  const [photos, setPhotos] = useState<Record<string, string>>({});
-  useEffect(() => {
-    photosOnce ??= fetch("/api/landing/photos")
-      .then((r) => (r.ok ? r.json() : { photos: {} }))
-      .then((d) => (d.photos ?? {}) as Record<string, string>)
-      .catch(() => ({}));
-    let live = true;
-    photosOnce.then((p) => live && setPhotos(p));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return photos;
-}
-
-/**
- * A place's photo in the City Guide film style: its real City Guide photo, or — while that loads,
- * or without Google — a tinted crop of the landing photo.
- */
-function Photo({ id, pos, tint, className, style }: { id?: LandingPhotoId; pos: string; tint: string; className?: string; style?: React.CSSProperties }) {
-  const photos = useLandingPhotos();
-  const url = id ? photos[id] : undefined;
+/** A "film photo": a tinted crop of the landing photo, with grain — the look of the City Guide cards. */
+export function Photo({ pos, tint, className, style }: { id?: string; pos: string; tint: string; className?: string; style?: React.CSSProperties }) {
   return (
-    <div className={`film-grain absolute overflow-hidden bg-[#222d22] ${className ?? ""}`} style={style}>
-      <div className="absolute inset-0" style={{ backgroundImage: "url(/landing/hero.jpg)", backgroundSize: "340%", backgroundPosition: pos, filter: "saturate(0.85) contrast(1.05)", opacity: url ? 0 : 1 }} />
-      <div className="absolute inset-0 mix-blend-multiply" style={{ background: tint, opacity: url ? 0 : 1 }} />
-      {url && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt="" className="absolute inset-0 size-full object-cover film-photo animate-[fade-in_500ms_ease-out]" />
-      )}
+    <div className={`film-grain absolute overflow-hidden ${className ?? ""}`} style={style}>
+      <div className="absolute inset-0" style={{ backgroundImage: "url(/landing/hero.jpg)", backgroundSize: "340%", backgroundPosition: pos, filter: "saturate(0.85) contrast(1.05)" }} />
+      <div className="absolute inset-0 mix-blend-multiply" style={{ background: tint }} />
     </div>
   );
 }
@@ -153,7 +126,7 @@ const fade = (t: number, dur: number) => Math.min(seg(t, 0, 500), 1 - seg(t, dur
 
 // --- 1. City Guides ------------------------------------------------------------------------------
 
-type Card = { id: LandingPhotoId; name: string; tag: string; pos: string; tint: string };
+type Card = { id: string; name: string; tag: string; pos: string; tint: string };
 const ALL: Card[] = [
   { id: "vie-cafe-central", name: "Café Central", tag: "Grand café · $$", pos: "20% 30%", tint: "#e9c98f" },
   { id: "vie-figlmuller", name: "Figlmüller", tag: "Schnitzel institution · $$", pos: "70% 60%", tint: "#d9a77a" },
@@ -505,9 +478,7 @@ export function PriceClip() {
                       opacity: clamp(seg(t, 2200 + i * 80, 2600 + i * 80) - gone),
                     }}
                   >
-                    <span className="size-8 rounded-full grid place-items-center text-[11px] font-semibold text-white" style={{ background: f.color }}>
-                      {f.code}
-                    </span>
+                    <AirlineLogo leg={{ carrierCode: f.code, flightNumber: `${f.code} 1`, carrier: f.airline }} size={30} />
                     <span className="w-[150px]">{f.airline}</span>
                     <span className="w-[130px] tabular-nums text-[#7b7969]">{f.times}</span>
                     <span className="flex-1 text-[#7b7969] text-[14px]">

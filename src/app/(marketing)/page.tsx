@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ScribbleBullet, ScribbleRing } from "@/components/brand/Scribbles";
 import { GuideClip, PlannerClip, PriceClip } from "@/components/marketing/FeatureClips";
+import { HeroCarousel } from "@/components/marketing/HeroCarousel";
 import { HeroBackground, MarketingNav } from "@/components/marketing/MarketingNav";
 import { RotatingWord } from "@/components/marketing/RotatingWord";
 import { HERO_WORDS } from "@/lib/brand";
@@ -37,34 +38,41 @@ const FEATURES = [
 export default function LandingPage() {
   return (
     <div className="bg-canvas text-ink">
-      {/* Hero */}
-      <section className="relative min-h-[100svh] overflow-hidden isolate text-guide-ink">
+      {/* Hero: a little shorter than the screen, so the next section peeks above the fold */}
+      <section className="relative min-h-[calc(100svh-120px)] overflow-hidden isolate text-guide-ink">
         <HeroBackground />
+        {/* The photo fades into the cream of the next section */}
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-[22svh] bg-gradient-to-b from-transparent via-canvas/60 to-canvas pointer-events-none" />
         <MarketingNav />
-        <div className="relative z-10 min-h-[100svh] flex flex-col items-center justify-center px-5 pt-28 pb-16 text-center">
-          <h1 className="font-extrabold tracking-tight leading-[1.04] text-[clamp(2.25rem,4.8vw,5.75rem)] drop-shadow-[0_2px_12px_rgba(0,0,0,0.25)]">
-            <span className="sr-only">Every trip, perfectly {HERO_WORDS.join(", ")}.</span>
-            <span aria-hidden>Every trip, perfectly</span>
-            <br />
-            <RotatingWord words={HERO_WORDS} className="text-guide-active" />
-          </h1>
-          <p className="mt-5 sm:mt-7 max-w-[560px] text-[clamp(1rem,1.2vw,1.3rem)] leading-snug">
-            Curated places to eat and explore, plus flights, stays and your itinerary, all in one place.
-          </p>
-          <Link
-            href={JOIN}
-            className="mt-9 sm:mt-16 inline-flex items-center justify-center h-12 lg:h-[54px] px-8 lg:px-11 rounded-full bg-guide-active text-guide-bg text-[16px] lg:text-[18px] shadow-sm hover:bg-[#dcdd8f] transition-colors"
-          >
-            Join for free
-          </Link>
-          <a href="#features" className="absolute bottom-7 left-1/2 -translate-x-1/2 text-[13px] text-guide-ink/80 hover:text-guide-ink">
-            See how it works ↓
-          </a>
+        <div className="relative z-10 min-h-[calc(100svh-120px)] flex flex-col items-center pt-[clamp(6rem,15svh,9rem)] text-center">
+          <div className="px-5 flex flex-col items-center">
+            <h1 className="font-extrabold tracking-tight leading-[1.04] text-[clamp(2rem,min(4.4vw,7.5svh),5rem)] drop-shadow-[0_2px_12px_rgba(0,0,0,0.25)]">
+              <span className="sr-only">Every trip, perfectly {HERO_WORDS.join(", ")}.</span>
+              <span aria-hidden>Every trip, perfectly</span>
+              <br />
+              <RotatingWord words={HERO_WORDS} className="text-guide-active" />
+            </h1>
+            <p className="mt-[clamp(0.75rem,2svh,1.25rem)] max-w-[560px] text-[clamp(0.95rem,1.15vw,1.25rem)] leading-snug">
+              Curated places to eat and explore, plus flights, stays and your itinerary, all in one place.
+            </p>
+            <Link
+              href={JOIN}
+              className="mt-[clamp(1rem,3.5svh,2rem)] inline-flex items-center justify-center h-11 lg:h-[54px] px-8 lg:px-11 rounded-full bg-guide-active text-guide-bg text-[16px] lg:text-[18px] shadow-sm hover:bg-[#dcdd8f] transition-colors"
+            >
+              Join for free
+            </Link>
+          </div>
+          {/* Curated places drifting across, halfway between the button and the next section */}
+          <div className="flex-1 w-full flex items-center py-[clamp(1rem,3svh,2rem)]">
+            <div className="w-full">
+              <HeroCarousel />
+            </div>
+          </div>
         </div>
       </section>
 
       {/* Features: each with a short looping clip of the real screen */}
-      <main id="features" className="px-5 md:px-10 lg:px-[6%] py-20 md:py-28 space-y-24 md:space-y-36 max-w-[1400px] mx-auto">
+      <main id="features" className="px-5 md:px-10 lg:px-[6%] pt-12 md:pt-14 pb-20 md:pb-28 space-y-24 md:space-y-36 max-w-[1400px] mx-auto">
         <header className="text-center max-w-[720px] mx-auto">
           <p className="text-[13px] uppercase tracking-[0.14em] text-ink-muted">How it works</p>
           <h2 className="mt-3 font-serif text-[clamp(2rem,4vw,3.4rem)] leading-[1.08]">

@@ -4,6 +4,7 @@ import { flightSource, refreshFlightPrice } from "@/lib/flights-server";
 import { findHotel } from "@/lib/hotels";
 import { PRICE_CHECK_MAX_AGE, searchApiEnabled, withMaxAge } from "@/lib/searchapi";
 import { refreshStayPrice } from "@/lib/searchapi-hotels";
+import { LITE_PREFIX, liteApiEnabled, liteStayPrice } from "@/lib/liteapi";
 import { daysBetween } from "@/lib/format";
 import type { SavedFlight, SavedStay } from "@/lib/types";
 
@@ -37,10 +38,10 @@ export async function POST(req: Request) {
   const force = body.force === true;
   const maxAge = force ? 10 * 60_000 : PRICE_CHECK_MAX_AGE;
   const today = new Date().toISOString().slice(0, 10);
-  return withMaxAge(maxAge, () => check(flights, stays, live, today));
+  return withMaxAge(maxAge, () => check(flights, stays, live, today, maxAge));
 }
 
-async function check(flights: SavedFlight[], stays: SavedStay[], live: boolean, today: string) {
+async function check(flights: SavedFlight[], stays: SavedStay[], live: boolean, today: string, maxAge: number) {
   const flightPrices = await Promise.all(
     flights.map(async (f) => {
       if (live && (f.id.startsWith("seed-") || f.legs[0]?.depart.slice(0, 10) < today)) return { id: f.id, price: null };
@@ -54,15 +55,17 @@ async function check(flights: SavedFlight[], stays: SavedStay[], live: boolean, 
     }),
   );
 
-  // Stays found through live hotel search ("ss-hotel-…") are re-priced live (1 credit each);
-  // sample hotels keep their demo behaviour.
+  // Stays found through live hotel search are re-priced live: LiteAPI hotels ("lite-…") with
+  // LiteAPI, Skyscanner ones ("ss-hotel-…") through SearchApi (1 credit each); sample hotels
+  // keep their demo behaviour.
   const stayPrices = await Promise.all(
     stays.map(async (s) => {
-      const liveStay = s.hotelId.startsWith("ss-hotel-") && searchApiEnabled();
-      if (!liveStay) return { id: s.id, price: demoStayPrice(s) };
+      const isLite = s.hotelId.startsWith(LITE_PREFIX);
+      const liveStay = isLite ? liteApiEnabled() : s.hotelId.startsWith("ss-hotel-") && searchApiEnabled();
+      if (!liveStay) return isLite ? { id: s.id, price: null } : { id: s.id, price: demoStayPrice(s) };
       if (s.checkIn < today) return { id: s.id, price: null };
       try {
-        const check = await refreshStayPrice(s);
+        const check = isLite ? await liteStayPrice(s, maxAge) : await refreshStayPrice(s);
         return { id: s.id, price: check?.price ?? null, bookingUrl: check?.bookingUrl, bookingOptions: check?.bookingOptions };
       } catch (e) {
         console.error(e);
@@ -71,9 +74,5 @@ async function check(flights: SavedFlight[], stays: SavedStay[], live: boolean, 
     }),
   );
 
-  return NextResponse.json({
-    flights: flightPrices,
-    stays: stayPrices,
-    checkedAt: new Date().toISOString(),
-  });
+  return NextResponse.json({ flights: flightPrices, stays: stayPrices, checkedAt: new Date().toISOString() });
 }

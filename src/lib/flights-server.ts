@@ -1,8 +1,9 @@
 import "server-only";
 import { AIRPORTS, findAirport } from "./airports";
 import { fromUsd } from "./currency";
-import { searchApiEnabled, searchApiReturns, searchApiSearch } from "./searchapi";
+import { PRICE_CHECK_MAX_AGE, searchApiEnabled, searchApiReturns, searchApiSearch } from "./searchapi";
 import { skyscannerViaSearchApi } from "./searchapi-skyscanner";
+import { TRAVELPAYOUTS_NOTICE, travelpayoutsEnabled, travelpayoutsSearch } from "./travelpayouts";
 import type { Cabin, FlightLeg, FlightOffer, Place, SavedFlight } from "./types";
 
 export interface FlightSearchParams {
@@ -18,29 +19,37 @@ export interface FlightSearchParams {
 const SKY_BASE = "https://partners.api.skyscanner.net/apiservices/v3";
 
 /**
+ * - travelpayouts: Aviasales fares via Travelpayouts' free Data API (recent cached prices, economy) — default with a token
  * - skyscanner_searchapi: Skyscanner results via SearchApi (direct seller booking links) — default with a SearchApi key
  * - google_flights: Google Flights via SearchApi (two-step round trips; Book opens Google Flights)
  * - skyscanner: Skyscanner's official partner API (needs partner approval)
  * - mock: generated demo data
  */
-export type FlightSource = "skyscanner_searchapi" | "google_flights" | "skyscanner" | "mock";
+export type FlightSource = "travelpayouts" | "skyscanner_searchapi" | "google_flights" | "skyscanner" | "mock";
 
 /** FLIGHT_PROVIDER if set (and its key exists), else the best provider for the keys present, else demo data. */
 export function flightSource(): FlightSource {
   const forced = process.env.FLIGHT_PROVIDER;
   if (forced === "mock") return "mock";
+  if (forced === "travelpayouts" && travelpayoutsEnabled()) return "travelpayouts";
   if ((forced === "google_flights" || forced === "searchapi") && searchApiEnabled()) return "google_flights";
   if (forced === "skyscanner_searchapi" && searchApiEnabled()) return "skyscanner_searchapi";
   if (forced === "skyscanner" && process.env.SKYSCANNER_API_KEY) return "skyscanner";
+  if (travelpayoutsEnabled()) return "travelpayouts";
   if (searchApiEnabled()) return "skyscanner_searchapi";
   if (process.env.SKYSCANNER_API_KEY) return "skyscanner";
   return "mock";
 }
 
-export async function searchFlights(
-  p: FlightSearchParams,
-): Promise<{ offers: FlightOffer[]; source: FlightSource; notice?: string }> {
+export async function searchFlights(p: FlightSearchParams): Promise<{ offers: FlightOffer[]; source: FlightSource; notice?: string }> {
   const source = flightSource();
+  if (source === "travelpayouts") {
+    // Travelpayouts only has economy fares: other cabins use SearchApi when there's a key
+    if (p.cabin !== "economy" && searchApiEnabled()) return { offers: await skyscannerViaSearchApi(p).catch(() => searchApiSearch(p)), source: "skyscanner_searchapi" };
+    const offers = await travelpayoutsSearch(p);
+    const cabinNote = p.cabin !== "economy" ? " Only economy fares are available." : "";
+    return { offers, source, notice: TRAVELPAYOUTS_NOTICE + cabinNote };
+  }
   if (source === "skyscanner_searchapi") {
     try {
       return { offers: await skyscannerViaSearchApi(p), source };
@@ -91,7 +100,17 @@ export async function refreshFlightPrice(f: SavedFlight): Promise<PriceCheck | n
   };
   const pick = (o?: FlightOffer): PriceCheck | null => (o ? { price: o.price, bookingUrl: o.bookingUrl, bookingOptions: o.bookingOptions } : null);
 
-  if (source === "skyscanner_searchapi") {
+  if (/aviasales\./.test(f.bookingUrl ?? "")) {
+    if (!travelpayoutsEnabled()) return null;
+    // Same airline and departure time; the fare may have changed or gone
+    const offers = await travelpayoutsSearch(params, PRICE_CHECK_MAX_AGE);
+    const same = (o: FlightOffer) => o.legs[0]?.carrierCode === out.carrierCode && o.legs[0]?.depart === out.depart && (!back || o.legs[1]?.depart === back.depart);
+    return pick(offers.find((o) => same(o) && o.legs[0].flightNumber === out.flightNumber) ?? offers.find(same));
+  }
+  // Saved from another provider: re-price it there if that's still set up
+  if (source === "travelpayouts" && !searchApiEnabled()) return null;
+
+  if (source === "skyscanner_searchapi" || source === "travelpayouts") {
     try {
       return pick((await skyscannerViaSearchApi(params)).find((o) => numKey(o.legs) === numKey(f.legs)));
     } catch (e) {
@@ -113,12 +132,7 @@ export async function refreshFlightPrice(f: SavedFlight): Promise<PriceCheck | n
 // Skyscanner Flights Live Prices v3
 // ---------------------------------------------------------------------------
 
-const CABIN_MAP: Record<Cabin, string> = {
-  economy: "CABIN_CLASS_ECONOMY",
-  premium_economy: "CABIN_CLASS_PREMIUM_ECONOMY",
-  business: "CABIN_CLASS_BUSINESS",
-  first: "CABIN_CLASS_FIRST",
-};
+const CABIN_MAP: Record<Cabin, string> = { economy: "CABIN_CLASS_ECONOMY", premium_economy: "CABIN_CLASS_PREMIUM_ECONOMY", business: "CABIN_CLASS_BUSINESS", first: "CABIN_CLASS_FIRST" };
 
 type SkyDate = { year: number; month: number; day: number; hour?: number; minute?: number };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -164,21 +178,12 @@ async function skyFetch(path: string, body?: unknown): Promise<Json> {
 
 async function skyscannerSearch(p: FlightSearchParams): Promise<FlightOffer[]> {
   const currency = p.currency || process.env.SKYSCANNER_CURRENCY || "USD";
-  const queryLegs = [
-    { originPlaceId: { iata: p.from }, destinationPlaceId: { iata: p.to }, date: toSkyDate(p.depart) },
-  ];
+  const queryLegs = [{ originPlaceId: { iata: p.from }, destinationPlaceId: { iata: p.to }, date: toSkyDate(p.depart) }];
   if (p.returnDate) {
     queryLegs.push({ originPlaceId: { iata: p.to }, destinationPlaceId: { iata: p.from }, date: toSkyDate(p.returnDate) });
   }
   let data = await skyFetch("/flights/live/search/create", {
-    query: {
-      market: process.env.SKYSCANNER_MARKET || "UK",
-      locale: process.env.SKYSCANNER_LOCALE || "en-GB",
-      currency,
-      queryLegs,
-      adults: p.adults,
-      cabinClass: CABIN_MAP[p.cabin],
-    },
+    query: { market: process.env.SKYSCANNER_MARKET || "UK", locale: process.env.SKYSCANNER_LOCALE || "en-GB", currency, queryLegs, adults: p.adults, cabinClass: CABIN_MAP[p.cabin] },
   });
 
   // Poll until complete (bounded so the request doesn't hang).
@@ -201,15 +206,7 @@ async function skyscannerSearch(p: FlightSearchParams): Promise<FlightOffer[]> {
     const pl = places[placeId] ?? {};
     const known = pl.iata ? findAirport(pl.iata) : undefined;
     const parent = pl.parentId ? places[pl.parentId] : undefined;
-    return (
-      known ?? {
-        code: pl.iata ?? "???",
-        name: pl.name ?? "Unknown",
-        city: parent?.name ?? pl.name ?? "",
-        lat: pl.coordinates?.latitude ?? 0,
-        lng: pl.coordinates?.longitude ?? 0,
-      }
-    );
+    return known ?? { code: pl.iata ?? "???", name: pl.name ?? "Unknown", city: parent?.name ?? pl.name ?? "", lat: pl.coordinates?.latitude ?? 0, lng: pl.coordinates?.longitude ?? 0 };
   };
 
   const offers: FlightOffer[] = [];
@@ -275,9 +272,7 @@ function distanceKm(a: Place, b: Place) {
   const R = 6371;
   const dLat = ((b.lat - a.lat) * Math.PI) / 180;
   const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const s =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
@@ -316,12 +311,8 @@ function mockLeg(from: Place, to: Place, day: string, r: () => number, airline?:
   let segments: FlightLeg["segments"];
   if (stops) {
     // Connect through a hub roughly between the two airports.
-    const hubs = ["FRA", "AMS", "DUB", "IST", "DOH", "DXB", "ORD", "YYZ", "MUC", "CDG"]
-      .map((c) => findAirport(c)!)
-      .filter((h) => h.code !== from.code && h.code !== to.code);
-    const hub = hubs.reduce((best, h) =>
-      distanceKm(from, h) + distanceKm(h, to) < distanceKm(from, best) + distanceKm(best, to) ? h : best,
-    );
+    const hubs = ["FRA", "AMS", "DUB", "IST", "DOH", "DXB", "ORD", "YYZ", "MUC", "CDG"].map((c) => findAirport(c)!).filter((h) => h.code !== from.code && h.code !== to.code);
+    const hub = hubs.reduce((best, h) => (distanceKm(from, h) + distanceKm(h, to) < distanceKm(from, best) + distanceKm(best, to) ? h : best));
     const layover = 70 + Math.round(r() * 24) * 5;
     const fly1 = Math.round(30 + distanceKm(from, hub) / 13.5);
     const fly2 = Math.max(40, duration - layover - fly1);

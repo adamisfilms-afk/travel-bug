@@ -36,6 +36,7 @@ const selectCls = "bg-transparent outline-none text-[14px] cursor-pointer";
 
 const SOURCE_LABEL: Record<string, string> = {
   mock: "demo data",
+  travelpayouts: "Aviasales",
   skyscanner_searchapi: "Skyscanner",
   skyscanner: "Skyscanner",
   google_flights: "Google Flights",
